@@ -2,10 +2,9 @@ from __future__ import with_statement, annotations
 
 import abc
 import yaml
-from absl import logging
-from fabric.api import prefix, local, run, env, lcd, parallel, settings  # type: ignore
-from fabric.contrib.console import confirm  # type: ignore
-from fabric.contrib.project import rsync_project  # type: ignore
+import logging
+from utils.autolocal import AutoLocalConnection
+from utils.rsync import rsync
 
 from buildtools.utils import get_deploy_dir
 from utils.streamlogger import InfoStreamLogger
@@ -26,6 +25,8 @@ from typing import Dict, Any, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from buildtools.build_config import BuildConfig
+
+rootLogger = logging.getLogger()
 
 
 class BitBuilder(metaclass=abc.ABCMeta):
@@ -49,40 +50,50 @@ class BitBuilder(metaclass=abc.ABCMeta):
         self.args = args
 
     @abc.abstractmethod
-    def setup(self) -> None:
+    def setup(self, conn: AutoLocalConnection) -> None:
         """Any setup needed before `replace_rtl`, `build_driver`, and `build_bitstream` is run."""
         raise NotImplementedError
 
-    def replace_rtl(self) -> None:
+    def replace_rtl(self, conn: AutoLocalConnection) -> None:
         """Generate Verilog from build config. Should run on the manager host."""
         logging.info(
             f"Building Verilog for {self.build_config.get_chisel_quintuplet()}"
         )
 
         deploy_dir = get_deploy_dir()
-        with InfoStreamLogger("stdout"), prefix(f"cd {deploy_dir}/../"), prefix(
+        with InfoStreamLogger("stdout"), conn.prefix(
+            f"cd {deploy_dir}/.."
+        ), conn.prefix(
             create_export_string({"RISCV", "PATH", "LD_LIBRARY_PATH"})
-        ), prefix("source sourceme-manager.sh --skip-ssh-setup"), InfoStreamLogger(
+        ), conn.prefix(
+            "source sourceme-manager.sh --skip-ssh-setup"
+        ), InfoStreamLogger(
             "stdout"
-        ), prefix(
+        ), conn.prefix(
             "cd sim/"
         ):
-            run(self.build_config.make_recipe("replace-rtl", deploy_dir))
+            conn.run(self.build_config.make_recipe("replace-rtl", deploy_dir))
 
-    def build_driver(self) -> None:
+    def build_driver(self, conn: AutoLocalConnection) -> None:
         """Build FireSim FPGA driver from build config. Should run on the manager host."""
         logging.info(
             f"Building FPGA driver for {self.build_config.get_chisel_quintuplet()}"
         )
 
         deploy_dir = get_deploy_dir()
-        with InfoStreamLogger("stdout"), prefix(f"cd {deploy_dir}/../"), prefix(
+        with InfoStreamLogger("stdout"), conn.prefix(
+            f"cd {deploy_dir}/.."
+        ), conn.prefix(
             create_export_string({"RISCV", "PATH", "LD_LIBRARY_PATH"})
-        ), prefix("source sourceme-manager.sh --skip-ssh-setup"), prefix("cd sim/"):
-            run(self.build_config.make_recipe("driver", deploy_dir))
+        ), conn.prefix(
+            "source sourceme-manager.sh --skip-ssh-setup"
+        ), conn.prefix(
+            "cd sim/"
+        ):
+            conn.run(self.build_config.make_recipe("driver", deploy_dir))
 
     @abc.abstractmethod
-    def build_bitstream(self, bypass: bool = False) -> bool:
+    def build_bitstream(self, conn: AutoLocalConnection, bypass: bool = False) -> bool:
         """Run bitstream build and terminate the build host at the end.
         Must run after `replace_rtl` and `build_driver` are run.
 
@@ -131,10 +142,12 @@ class BitBuilder(metaclass=abc.ABCMeta):
                 len(tag_deploy_makefrag) <= 255
             ), "ERR: does not support tags longer than 256 chars for deploy_makefrag"
 
-        is_dirty_str = local(
-            "if [[ $(git status --porcelain) ]]; then echo '-dirty'; fi", capture=True
+        is_dirty_res = AutoLocalConnection.local_standalone(
+            "if [[ $(git status --porcelain) ]]; then echo '-dirty'; fi"
         )
-        hash = local("git rev-parse HEAD", capture=True)
+        is_dirty_str = is_dirty_res.stdout.strip()
+        hash_res = AutoLocalConnection.local_standalone("git rev-parse HEAD")
+        hash = hash_res.stdout.strip()
         tag_fsimcommit = hash + is_dirty_str
 
         assert (

@@ -11,11 +11,11 @@ from itertools import chain
 import time
 import sys
 import json
+from utils.autolocal import AutoLocalConnection
 
 import boto3
 import botocore
 from botocore import exceptions
-from fabric.api import local, hide, settings  # type: ignore
 
 # imports needed for python type checking
 from typing import Any, Dict, Optional, List, Sequence
@@ -128,20 +128,22 @@ def get_localhost_instance_info(url_ext: str) -> Optional[str]:
     # This takes multiple minutes without a timeout from the CI container. In
     # practice it should resolve nearly instantly on an initialized EC2 instance.
     curl_connection_timeout = 10
-    with settings(ok_ret_codes=[0, 7, 28]), hide("everything"):
-        res = local(
-            f"curl -s --connect-timeout {curl_connection_timeout} http://169.254.169.254/latest/{url_ext}",
-            capture=True,
-        )
-        logging.debug(res.stdout)
-        logging.debug(res.stderr)
+    res = AutoLocalConnection.local_standalone(
+        f"curl -s --connect-timeout {curl_connection_timeout} http://169.254.169.254/latest/{url_ext}",
+        warn=True,
+        hide=True,
+    )
+    logging.debug(res.stdout)
+    logging.debug(res.stderr)
 
-    if res.return_code == 0:
+    if res.return_code in [0]:
         logging.debug("AWS Host Detected")
         return res.stdout
-    else:
+    elif res.return_code in [7, 28]:
         logging.debug("Non-AWS Host Detected")
         return None
+    else:
+        raise ValueError(f"curl failed with code {res.return_code}")
 
 
 def get_localhost_instance_id() -> Optional[str]:
@@ -364,7 +366,7 @@ def awsinit() -> None:
         logging.info(
             "Running aws configure. You must specify your AWS account info here to use the FireSim Manager."
         )
-        local("aws configure")
+        AutoLocalConnection.local_standalone("aws configure")
 
         # check again
         valid_creds = valid_aws_configure_creds()
@@ -944,12 +946,9 @@ def subscribe_to_firesim_topic(email: str) -> None:
         return None
     try:
         response = client.subscribe(TopicArn=arn, Protocol="email", Endpoint=email)
-        message = """You should receive a message at {}
+        message = f"""You should receive a message at {email}
 asking to confirm your subscription to FireSim SNS Notifications. You will not
-receive any notifications until you click the confirmation link.""".format(
-            email
-        )
-
+receive any notifications until you click the confirmation link."""
         logging.info(message)
     except client.exceptions.ClientError as err:
         if "AuthorizationError" in repr(err):

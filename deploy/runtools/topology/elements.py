@@ -5,9 +5,8 @@ from __future__ import annotations
 from absl import logging
 import abc
 import sys
-from fabric.contrib.project import rsync_project  # type: ignore
-from fabric.api import run, local, warn_only, get, put, cd, hide  # type: ignore
-from fabric.exceptions import CommandTimeout  # type: ignore
+from utils.autolocal import AutoLocalConnection
+from utils.rsync import rsync
 
 from runtools.topology.switch_model_config import AbstractSwitchToSwitchConfig
 from runtools.topology.pipe_model_config import AbstractPipeToPipeConfig
@@ -253,7 +252,8 @@ class FireSimServerNode(FireSimNode):
         return self.partition_config
 
     def set_server_hardware_config(
-        self, server_hardware_config: RuntimeHWConfig
+        self,
+        server_hardware_config: RuntimeHWConfig,
     ) -> None:
         logging.info(
             f"set_server_hardware_config {self.server_id_internal} {self.server_hardware_config}"
@@ -277,7 +277,8 @@ class FireSimServerNode(FireSimNode):
         return self.mac_address
 
     def process_qcow2_rootfses(
-        self, rootfses_list: List[Optional[str]]
+        self,
+        rootfses_list: List[Optional[str]],
     ) -> List[Optional[str]]:
         """Take in list of all rootfses on this node. For the qcow2 ones, find
         the allocated devices, attach the device to the qcow2 image on the
@@ -302,7 +303,10 @@ class FireSimServerNode(FireSimNode):
                 allocd_device = nbd_tracker.get_nbd_for_imagename(rootfsname)
 
                 # connect the /dev/nbdX device to the rootfs
-                run_only_aws(f"""sudo qemu-nbd -c {allocd_device} {rootfsname}""")
+                run_only_aws(
+                    host_inst.connection,
+                    f"""sudo qemu-nbd -c {allocd_device} {rootfsname}""",
+                )
                 rootfsname = allocd_device
             result_list.append(rootfsname)
         return result_list
@@ -421,18 +425,20 @@ class FireSimServerNode(FireSimNode):
     def mkdir_and_prep_local_job_results_dir(self) -> None:
         """Mkdir local job results directory and write any pre-sim metadata."""
         job_dir = self.get_local_job_results_dir_path()
-        localcap = local("""mkdir -p {}""".format(job_dir), capture=True)
-        logging.debug("[localhost] " + str(localcap))
+        localcap = AutoLocalConnection.local_standalone(
+            """mkdir -p {}""".format(job_dir)
+        )
+        logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
 
         # add hw config summary per job
-        localcap = local(
+        localcap = AutoLocalConnection.local_standalone(
             """echo "{}" > {}/HW_CFG_SUMMARY""".format(
-                str(self.server_hardware_config), job_dir
+                str(self.server_hardware_config),
+                job_dir,
             ),
-            capture=True,
         )
-        logging.debug("[localhost] " + str(localcap))
+        logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
 
     def write_script(self, script_name, command) -> str:
@@ -477,30 +483,32 @@ class FireSimServerNode(FireSimNode):
 
         self.write_job_complete_file()
 
-        dest_sim_dir = self.get_host_instance().get_sim_dir()
+        host_inst = self.get_host_instance()
+        conn = host_inst.connection
+        dest_sim_dir = host_inst.get_sim_dir()
         dest_sim_slot_dir = f"{dest_sim_dir}/sim_slot_{slotno}/"
 
         def pos_hash(o: Any) -> int:
             return hash(o) % ((sys.maxsize + 1) * 2)
 
         def mount(img: str, mnt: str, tmp_dir: str) -> None:
-            uid = str(run("id -u"))
-            gid = str(run("id -g"))
+            uid = str(conn.run("id -u").stdout.strip())
+            gid = str(conn.run("id -g").stdout.strip())
             if is_on_aws():
-                run(f"sudo mount -o loop {img} {mnt}")
-                run(f"sudo chown -R {uid}:{gid} {mnt}")
+                conn.run(f"sudo mount -o loop {img} {mnt}")
+                conn.run(f"sudo chown -R {uid}:{gid} {mnt}")
             else:
                 cmd = f"{script_path}/firesim-mount-with-uid-gid"
-                check_script(cmd)
-                run(f"sudo {cmd} {img} {mnt} {uid} {gid}")
+                check_script(conn, cmd)
+                conn.run(f"sudo {cmd} {img} {mnt} {uid} {gid}")
 
         def umount(mnt: str, tmp_dir: str) -> None:
             if is_on_aws():
-                run(f"sudo umount {mnt}")
+                conn.run(f"sudo umount {mnt}")
             else:
                 cmd = f"{script_path}/firesim-unmount"
-                check_script(cmd)
-                run(f"sudo {cmd} {mnt}")
+                check_script(conn, cmd)
+                conn.run(f"sudo {cmd} {mnt}")
 
         # mount rootfs, copy files from it back to local system
         rfsname = self.get_rootfs_name()
@@ -508,10 +516,9 @@ class FireSimServerNode(FireSimNode):
             is_qcow2 = rfsname.endswith(".qcow2")
             mountpoint = dest_sim_slot_dir + "mountpoint"
 
-            run(f"""mkdir -p {mountpoint}""")
+            conn.run(f"""mkdir -p {mountpoint}""", warn=True)
 
             if is_qcow2:
-                host_inst = self.get_host_instance()
                 assert isinstance(
                     host_inst.instance_deploy_manager, EC2InstanceDeployManager
                 )
@@ -522,46 +529,40 @@ class FireSimServerNode(FireSimNode):
                 rfsname = dest_sim_slot_dir + rfsname
 
             mount(rfsname, mountpoint, dest_sim_slot_dir)
-            with warn_only(), hide("warnings"):
-                # ignore if this errors. not all rootfses have /etc/sysconfig/nfs
-                run(f"""chattr -i {mountpoint}/etc/sysconfig/nfs""")
+            conn.run(
+                f"""chattr -i {mountpoint}/etc/sysconfig/nfs""", warn=True, hide=True
+            )
 
             ## copy back files from inside the rootfs
-            with warn_only():
-                for outputfile in jobinfo.outputs:
-                    rsync_cap = rsync_project(
-                        remote_dir=mountpoint + outputfile,
-                        local_dir=job_dir,
-                        ssh_opts="-o StrictHostKeyChecking=no",
-                        extra_opts=copy_back_extra_opts,
-                        upload=False,
-                        capture=True,
-                    )
-                    logging.debug(rsync_cap)
-                    logging.debug(rsync_cap.stderr)
+            for outputfile in jobinfo.outputs:
+                rsync(
+                    conn,
+                    source=job_dir,
+                    target=mountpoint + outputfile,
+                    ssh_opts="-o StrictHostKeyChecking=no",
+                    rsync_opts=copy_back_extra_opts,
+                    upload=False,
+                )
 
             ## unmount
             umount(mountpoint, dest_sim_slot_dir)
 
             ## if qcow2, detach .qcow2 image from the device, we're done with it
             if is_qcow2:
-                run_only_aws(f"""sudo qemu-nbd -d {rfsname}""")
+                run_only_aws(conn, f"""sudo qemu-nbd -d {rfsname}""", warn=True)
 
         ## copy output files generated by the simulator that live on the host:
         ## e.g. uartlog, memory_stats.csv, etc
         remote_sim_run_dir = dest_sim_slot_dir
         for simoutputfile in jobinfo.simoutputs:
-            with warn_only():
-                rsync_cap = rsync_project(
-                    remote_dir=remote_sim_run_dir + simoutputfile,
-                    local_dir=job_dir,
-                    ssh_opts="-o StrictHostKeyChecking=no",
-                    extra_opts=copy_back_extra_opts,
-                    upload=False,
-                    capture=True,
-                )
-                logging.debug(rsync_cap)
-                logging.debug(rsync_cap.stderr)
+            rsync(
+                conn,
+                source=job_dir,
+                target=remote_sim_run_dir + simoutputfile,
+                ssh_opts="-o StrictHostKeyChecking=no",
+                rsync_opts=copy_back_extra_opts,
+                upload=False,
+            )
 
     def get_sim_kill_command(self, slotno: int) -> str:
         """return the command to kill the simulation. assumes it will be
@@ -948,7 +949,9 @@ class FireSimSwitchNode(FireSimNode):
         return self.switch_builder.kill_switch_simulation_command()
 
     def copy_back_switchlog_from_run(
-        self, job_results_dir: str, switch_slot_no: int
+        self,
+        job_results_dir: str,
+        switch_slot_no: int,
     ) -> None:
         """
         Copy back the switch log for this switch
@@ -957,19 +960,22 @@ class FireSimSwitchNode(FireSimNode):
         """
         job_dir = """{}/switch{}/""".format(job_results_dir, self.switch_id_internal)
 
-        localcap = local("""mkdir -p {}""".format(job_dir), capture=True)
-        logging.debug("[localhost] " + str(localcap))
+        localcap = AutoLocalConnection.local_standalone(
+            """mkdir -p {}""".format(job_dir)
+        )
+        assert localcap is not None
+        logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
 
         dest_sim_dir = self.get_host_instance().get_sim_dir()
 
         ## copy output files generated by the simulator that live on the host:
         ## e.g. uartlog, memory_stats.csv, etc
-        remote_sim_run_dir = """{}/switch_slot_{}/""".format(
-            dest_sim_dir, switch_slot_no
-        )
+        remote_sim_run_dir = f"""{dest_sim_dir}/switch_slot_{switch_slot_no}/"""
         for simoutputfile in ["switchlog"]:
-            get(remote_path=remote_sim_run_dir + simoutputfile, local_path=job_dir)
+            self.get_host_instance().connection.get(
+                remote_path=remote_sim_run_dir + simoutputfile, local_path=job_dir
+            )
 
     def diagramstr(self) -> str:
         msg = f"FireSimSwitchNode:{self.switch_id_internal}\n"
@@ -1023,24 +1029,33 @@ class FireSimPipeNode(FireSimNode):
         return all_paths
 
     def copy_back_pipelog_from_run(
-        self, job_results_dir: str, pipe_slot_no: int
+        self,
+        job_results_dir: str,
+        pipe_slot_no: int,
     ) -> None:
         """
         Copy back the pipe log for this pipe
         """
         job_dir = """{}/pipe{}/""".format(job_results_dir, self.pipe_id_internal)
 
-        localcap = local("""mkdir -p {}""".format(job_dir), capture=True)
-        logging.debug("[localhost] " + str(localcap))
+<<<<<<< HEAD
+        localcap = AutoLocalConnection.local_standalone(
+            """mkdir -p {}""".format(job_dir)
+        )
+        assert localcap is not None
+=======
+        localcap = AutoLocalConnection.local_standalone(f"""mkdir -p {job_dir}""")
+>>>>>>> bf6c1dba7 (misc)
+        logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
-
-        dest_sim_dir = self.get_host_instance().get_sim_dir()
 
         ## copy output files generated by the simulator that live on the host:
         ## e.g. uartlog, memory_stats.csv, etc
-        remote_sim_run_dir = """{}/pipe_slot_{}/""".format(dest_sim_dir, pipe_slot_no)
+        remote_sim_run_dir = """{}/pipe_slot_{}/"""
         for simoutputfile in ["pipelog"]:
-            get(remote_path=remote_sim_run_dir + simoutputfile, local_path=job_dir)
+            self.get_host_instance().connection.get(
+                remote_path=remote_sim_run_dir + simoutputfile, local_path=job_dir
+            )
 
     def diagramstr(self) -> str:
         msg = f"FireSimPipeNode:{self.pipe_id_internal}\n"

@@ -10,9 +10,11 @@ import logging
 import datetime
 import sys
 import yaml
-from fabric.api import env, parallel, execute, run, local, warn_only  # type: ignore
+from fabric import Group  # type: ignore
+from utils.autolocal import AutoLocalConnection
+from concurrent.futures import ThreadPoolExecutor
 from colorama import Fore, Style  # type: ignore
-from functools import reduce
+from functools import reduce, partial
 from tempfile import TemporaryDirectory
 
 from runtools.topology.elements import (
@@ -41,8 +43,7 @@ if TYPE_CHECKING:
     from runtools.workload import WorkloadConfig
 
 
-@parallel
-def instance_liveness() -> None:
+def instance_liveness(conn: AutoLocalConnection) -> None:
     """Confirm that all instances are accessible (are running and can be
     ssh'ed into) first so that we don't run any actual firesim-related commands
     on only some of the run farm machines.
@@ -65,16 +66,14 @@ def instance_liveness() -> None:
         exit immediately.
     c) For unknown shells, print a warning and continue normally.
     """
-    absl.logging.info(
-        """[{}] Checking if host instance is up...""".format(env.host_string)
-    )
-    run("uname -a")
-    collect = run("echo $0")
+    absl.logging.info("""[{}] Checking if host instance is up...""".format(conn.host))
+    conn.run("uname -a")
+    collect = conn.run("echo $0")
 
     allowed_shells = ["bash"]
     disallowed_shells = ["csh"]
 
-    shell_info = collect.stdout.split("/")[-1]
+    shell_info = collect.stdout.strip().split("/")[-1]
     if shell_info in allowed_shells:
         return
     if shell_info in disallowed_shells:
@@ -589,14 +588,16 @@ class FireSimTopologyWithPasses:
                     )
                     continue  # skip building or tarballing if we have a prebuilt one
 
-                resolved_cfg.build_sim_driver()
+                with AutoLocalConnection("localhost") as conn:
+                    resolved_cfg.build_sim_driver(conn)
                 resolved_cfg.build_sim_tarball(
+                    conn,
                     server.get_tarball_files_paths(),
                     resolved_cfg.get_driver_tar_filename(),
                 )
 
         servers = self.firesimtopol.get_dfs_order_servers()
-        execute(build_drivers_helper, servers, hosts=["localhost"])
+        build_drivers_helper(servers)
 
     def pass_build_required_switches(self) -> None:
         """Build all the switches required for this simulation."""
@@ -624,9 +625,10 @@ class FireSimTopologyWithPasses:
         """extra passes needed to do infrasetup"""
         self.run_farm.post_launch_binding(use_mock_instances_for_testing)
 
-        @parallel
-        def infrasetup_node_wrapper(run_farm: RunFarm, dir: str) -> None:
-            my_node = run_farm.lookup_by_host(env.host_string)
+        def infrasetup_node_wrapper(
+            conn: AutoLocalConnection, run_farm: RunFarm, dir: str
+        ) -> None:
+            my_node = run_farm.lookup_by_host(conn.host)
             assert my_node is not None
             assert my_node.instance_deploy_manager is not None
             my_node.instance_deploy_manager.infrasetup_instance(dir)
@@ -634,27 +636,37 @@ class FireSimTopologyWithPasses:
         all_run_farm_ips = [
             x.get_host() for x in self.run_farm.get_all_bound_host_nodes()
         ]
-        execute(instance_liveness, hosts=all_run_farm_ips)
-
-        # Steps occur within the context of a tempdir.
-        # This allows URI's to survive until after deploy, and cleanup upon error
-        with TemporaryDirectory() as uridir:
-            self.pass_fetch_URI_resolve_runtime_cfg(uridir)
-            self.pass_build_required_drivers()
-            self.pass_build_required_pipes()
-            self.pass_build_required_switches()
-
-            execute(
-                infrasetup_node_wrapper, self.run_farm, uridir, hosts=all_run_farm_ips
+        if all_run_farm_ips:
+            group = Group.from_connections(
+                [AutoLocalConnection(h) for h in all_run_farm_ips]
             )
+            with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                executor.map(instance_liveness, group)
+
+            # Steps occur within the context of a tempdir.
+            # This allows URI's to survive until after deploy, and cleanup upon error
+            with TemporaryDirectory() as uridir:
+                self.pass_fetch_URI_resolve_runtime_cfg(uridir)
+                self.pass_build_required_drivers()
+                self.pass_build_required_pipes()
+                self.pass_build_required_switches()
+
+                with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                    executor.map(
+                        partial(
+                            infrasetup_node_wrapper, run_farm=self.run_farm, dir=uridir
+                        ),
+                        group,
+                    )
 
     def enumerate_fpgas_passes(self, use_mock_instances_for_testing: bool) -> None:
         """extra passes needed to do enumerate_fpgas"""
         self.run_farm.post_launch_binding(use_mock_instances_for_testing)
 
-        @parallel
-        def enumerate_fpgas_node_wrapper(run_farm: RunFarm, dir: str) -> None:
-            my_node = run_farm.lookup_by_host(env.host_string)
+        def enumerate_fpgas_node_wrapper(
+            conn: AutoLocalConnection, run_farm: RunFarm, dir: str
+        ) -> None:
+            my_node = run_farm.lookup_by_host(conn.host)
             assert my_node is not None
             assert my_node.instance_deploy_manager is not None
             my_node.instance_deploy_manager.enumerate_fpgas(dir)
@@ -662,19 +674,27 @@ class FireSimTopologyWithPasses:
         all_run_farm_ips = [
             x.get_host() for x in self.run_farm.get_all_bound_host_nodes()
         ]
-        execute(instance_liveness, hosts=all_run_farm_ips)
-
-        # Steps occur within the context of a tempdir.
-        # This allows URI's to survive until after deploy, and cleanup upon error
-        with TemporaryDirectory() as uridir:
-            self.pass_fetch_URI_resolve_runtime_cfg(uridir)
-            self.pass_build_required_drivers()
-            execute(
-                enumerate_fpgas_node_wrapper,
-                self.run_farm,
-                uridir,
-                hosts=all_run_farm_ips,
+        if all_run_farm_ips:
+            group = Group.from_connections(
+                [AutoLocalConnection(h) for h in all_run_farm_ips]
             )
+            with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                executor.map(instance_liveness, group)
+
+            # Steps occur within the context of a tempdir.
+            # This allows URI's to survive until after deploy, and cleanup upon error
+            with TemporaryDirectory() as uridir:
+                self.pass_fetch_URI_resolve_runtime_cfg(uridir)
+                self.pass_build_required_drivers()
+                with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                    executor.map(
+                        partial(
+                            enumerate_fpgas_node_wrapper,
+                            run_farm=self.run_farm,
+                            dir=uridir,
+                        ),
+                        group,
+                    )
 
     def build_driver_passes(self) -> None:
         """Only run passes to build drivers."""
@@ -699,9 +719,10 @@ class FireSimTopologyWithPasses:
         if not skip_instance_binding:
             self.run_farm.post_launch_binding(use_mock_instances_for_testing)
 
-        @parallel
-        def boot_switch_and_pipe_wrapper(run_farm: RunFarm) -> None:
-            my_node = run_farm.lookup_by_host(env.host_string)
+        def boot_switch_and_pipe_wrapper(
+            conn: AutoLocalConnection, run_farm: RunFarm
+        ) -> None:
+            my_node = run_farm.lookup_by_host(conn.host)
             assert my_node is not None
             assert my_node.instance_deploy_manager is not None
             my_node.instance_deploy_manager.start_switches_and_pipes_instance()
@@ -714,16 +735,27 @@ class FireSimTopologyWithPasses:
         all_run_farm_ips = [
             x.get_host() for x in self.run_farm.get_all_bound_host_nodes()
         ]
-        execute(instance_liveness, hosts=all_run_farm_ips)
-        execute(boot_switch_and_pipe_wrapper, self.run_farm, hosts=all_run_farm_ips)
+        if all_run_farm_ips:
+            group = Group.from_connections(
+                [AutoLocalConnection(h) for h in all_run_farm_ips]
+            )
+            with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                executor.map(instance_liveness, group)
+                executor.map(
+                    partial(boot_switch_and_pipe_wrapper, run_farm=self.run_farm), group
+                )
 
-        @parallel
-        def boot_simulation_wrapper(run_farm: RunFarm) -> None:
-            my_node = run_farm.lookup_by_host(env.host_string)
-            assert my_node.instance_deploy_manager is not None
-            my_node.instance_deploy_manager.start_simulations_instance()
+            def boot_simulation_wrapper(
+                conn: AutoLocalConnection, run_farm: RunFarm
+            ) -> None:
+                my_node = run_farm.lookup_by_host(conn.host)
+                assert my_node.instance_deploy_manager is not None
+                my_node.instance_deploy_manager.start_simulations_instance()
 
-        execute(boot_simulation_wrapper, self.run_farm, hosts=all_run_farm_ips)
+            with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                executor.map(
+                    partial(boot_simulation_wrapper, run_farm=self.run_farm), group
+                )
 
     def kill_simulation_passes(
         self, use_mock_instances_for_testing: bool, disconnect_all_nbds: bool = True
@@ -731,23 +763,22 @@ class FireSimTopologyWithPasses:
         """Passes that kill the simulator."""
         self.run_farm.post_launch_binding(use_mock_instances_for_testing)
 
-        @parallel
-        def kill_switch_wrapper(run_farm: RunFarm) -> None:
-            my_node = run_farm.lookup_by_host(env.host_string)
+        def kill_switch_wrapper(conn: AutoLocalConnection, run_farm: RunFarm) -> None:
+            my_node = run_farm.lookup_by_host(conn.host)
             assert my_node.instance_deploy_manager is not None
             my_node.instance_deploy_manager.kill_switches_instance()
 
-        @parallel
-        def kill_simulation_wrapper(run_farm: RunFarm) -> None:
-            my_node = run_farm.lookup_by_host(env.host_string)
+        def kill_simulation_wrapper(
+            conn: AutoLocalConnection, run_farm: RunFarm
+        ) -> None:
+            my_node = run_farm.lookup_by_host(conn.host)
             assert my_node.instance_deploy_manager is not None
             my_node.instance_deploy_manager.kill_simulations_instance(
                 disconnect_all_nbds=disconnect_all_nbds
             )
 
-        @parallel
-        def kill_pipe_wrapper(run_farm: RunFarm) -> None:
-            my_node = run_farm.lookup_by_host(env.host_string)
+        def kill_pipe_wrapper(conn: AutoLocalConnection, run_farm: RunFarm) -> None:
+            my_node = run_farm.lookup_by_host(conn.host)
             assert my_node.instance_deploy_manager is not None
             my_node.instance_deploy_manager.kill_pipes_instance()
 
@@ -759,41 +790,51 @@ class FireSimTopologyWithPasses:
         all_run_farm_ips = [
             x.get_host() for x in self.run_farm.get_all_bound_host_nodes()
         ]
+        if all_run_farm_ips:
+            group = Group.from_connections(
+                [AutoLocalConnection(h) for h in all_run_farm_ips]
+            )
+            with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                executor.map(
+                    partial(kill_switch_wrapper, run_farm=self.run_farm), group
+                )
+                executor.map(partial(kill_pipe_wrapper, run_farm=self.run_farm), group)
+                executor.map(
+                    partial(kill_simulation_wrapper, run_farm=self.run_farm), group
+                )
 
-        execute(kill_switch_wrapper, self.run_farm, hosts=all_run_farm_ips)
-        execute(kill_pipe_wrapper, self.run_farm, hosts=all_run_farm_ips)
-        execute(kill_simulation_wrapper, self.run_farm, hosts=all_run_farm_ips)
-
-        def screens() -> None:
-            """poll on screens to make sure kill succeeded."""
-            with warn_only():
+            def screens(conn: AutoLocalConnection) -> None:
+                """poll on screens to make sure kill succeeded."""
                 absl.logging.info("Confirming exit...")
                 # keep checking screen until it reports that there are no screens left
                 while True:
-                    run("screen -wipe || true")  # wipe any potentially dead screens
-                    screenoutput = run("screen -ls")
-                    absl.logging.info(f"screenoutput {screenoutput}")
+                    conn.run(
+                        "screen -wipe || true", warn=True
+                    )  # wipe any potentially dead screens
+                    screenoutput = conn.run("screen -ls", warn=True)
+                    absl.logging.info(f"screenoutput {screenoutput.stdout}")
                     # If AutoILA is enabled, use the following condition
                     if (
-                        "2 Sockets in" in screenoutput
-                        and "hw_server" in screenoutput
-                        and "virtual_jtag" in screenoutput
+                        "2 Sockets in" in screenoutput.stdout
+                        and "hw_server" in screenoutput.stdout
+                        and "virtual_jtag" in screenoutput.stdout
                     ):
                         break
                     # If AutoILA is disabled, confirm exit when there is no fsim, switch or pipe screen.
                     # Previously, it only exited successfully when there was no screen at all. However,
                     # that lead to pathological behaviors when there were other screens running.
                     elif (
-                        ("fsim" in screenoutput)
-                        or ("switch" in screenoutput)
-                        or ("pipe" in screenoutput)
+                        ("fsim" in screenoutput.stdout)
+                        or ("switch" in screenoutput.stdout)
+                        or ("pipe" in screenoutput.stdout)
                     ):
                         continue
                     else:
                         break
                     time.sleep(1)
 
-        execute(screens, hosts=all_run_farm_ips)
+            with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                executor.map(screens, group)
 
     def get_bridge_offset(
         self, hwcfg: RuntimeHWConfig, bridge_idx: int
@@ -876,19 +917,19 @@ class FireSimTopologyWithPasses:
         absl.logging.info(
             """Creating the directory: {}""".format(self.workload.job_results_dir)
         )
-        localcap = local(
-            """mkdir -p {}""".format(self.workload.job_results_dir), capture=True
+        localcap = AutoLocalConnection.local_standalone(
+            """mkdir -p {}""".format(self.workload.job_results_dir)
         )
-        absl.logging.debug("[localhost] " + str(localcap))
+        absl.logging.debug("[localhost] " + str(localcap.stdout))
         absl.logging.debug("[localhost] " + str(localcap.stderr))
 
         absl.logging.debug(
             """Creating the directory: {}""".format(self.workload.job_monitoring_dir)
         )
-        localcap = local(
-            """mkdir -p {}""".format(self.workload.job_monitoring_dir), capture=True
+        localcap = AutoLocalConnection.local_standalone(
+            """mkdir -p {}""".format(self.workload.job_monitoring_dir)
         )
-        absl.logging.debug("[localhost] " + str(localcap))
+        absl.logging.debug("[localhost] " + str(localcap.stdout))
         absl.logging.debug("[localhost] " + str(localcap.stderr))
 
         # Setup partition configs
@@ -899,8 +940,8 @@ class FireSimTopologyWithPasses:
         # boot up as usual
         self.boot_simulation_passes(False, skip_instance_binding=True)
 
-        @parallel
         def monitor_jobs_wrapper(
+            conn: AutoLocalConnection,
             run_farm: RunFarm,
             prior_completed_jobs: List[str],
             is_final_loop: bool,
@@ -910,7 +951,7 @@ class FireSimTopologyWithPasses:
         ) -> Dict[str, Dict[str, bool]]:
             """on each instance, check over its switches and simulations
             to copy results off."""
-            my_node = run_farm.lookup_by_host(env.host_string)
+            my_node = run_farm.lookup_by_host(conn.host)
             assert my_node.instance_deploy_manager is not None
             return my_node.instance_deploy_manager.monitor_jobs_instance(
                 prior_completed_jobs,
@@ -1014,7 +1055,7 @@ class FireSimTopologyWithPasses:
                     file_handler.baseFilename
                 )
             )
-            absl.logging.info("""This status will update every 10s.""")
+            absl.logging.info("This status will update every 10s.")
             absl.logging.info("-" * 80)
             absl.logging.info("Instances")
             absl.logging.info("-" * 80)
@@ -1105,16 +1146,28 @@ class FireSimTopologyWithPasses:
             # return all the state about the instance (potentially copy back results and/or terminate)
             is_final_run = False
             monitored_jobs_completed = get_jobs_completed_local_info()
-            instancestates = execute(
-                monitor_jobs_wrapper,
-                self.run_farm,
-                monitored_jobs_completed,
-                is_final_run,
-                is_networked,
-                self.terminateoncompletion,
-                self.workload.job_results_dir,
-                hosts=all_run_farm_ips,
-            )
+            if all_run_farm_ips:
+                group = Group.from_connections(
+                    [AutoLocalConnection(h) for h in all_run_farm_ips]
+                )
+                with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                    results = executor.map(
+                        partial(
+                            monitor_jobs_wrapper,
+                            run_farm=self.run_farm,
+                            prior_completed_jobs=monitored_jobs_completed,
+                            is_final_loop=is_final_run,
+                            is_networked=is_networked,
+                            terminateoncompletion=self.terminateoncompletion,
+                            job_results_dir=self.workload.job_results_dir,
+                        ),
+                        group,
+                    )
+                    instancestates = {
+                        conn.host: result for conn, result in zip(group, results)
+                    }
+            else:
+                instancestates = {}
 
             # log sim state, raw
             absl.logging.debug(pprint.pformat(instancestates))
@@ -1146,16 +1199,28 @@ class FireSimTopologyWithPasses:
                 absl.logging.debug("One more loop to fully copy results and terminate.")
                 is_final_run = True
                 monitored_jobs_completed = get_jobs_completed_local_info()
-                instancestates = execute(
-                    monitor_jobs_wrapper,
-                    self.run_farm,
-                    monitored_jobs_completed,
-                    is_final_run,
-                    is_networked,
-                    self.terminateoncompletion,
-                    self.workload.job_results_dir,
-                    hosts=all_run_farm_ips,
-                )
+                if all_run_farm_ips:
+                    group = Group.from_connections(
+                        [AutoLocalConnection(h) for h in all_run_farm_ips]
+                    )
+                    with ThreadPoolExecutor(max_workers=len(group)) as executor:
+                        results = executor.map(
+                            partial(
+                                monitor_jobs_wrapper,
+                                run_farm=self.run_farm,
+                                prior_completed_jobs=monitored_jobs_completed,
+                                is_final_loop=is_final_run,
+                                is_networked=is_networked,
+                                terminateoncompletion=self.terminateoncompletion,
+                                job_results_dir=self.workload.job_results_dir,
+                            ),
+                            group,
+                        )
+                        instancestates = {
+                            conn.host: result for conn, result in zip(group, results)
+                        }
+                else:
+                    instancestates = {}
                 break
 
             if not is_networked and all(global_status):
@@ -1166,15 +1231,14 @@ class FireSimTopologyWithPasses:
         # run post-workload hook, if one exists
         if self.workload.post_run_hook is not None:
             absl.logging.info("Running post_run_hook...")
-            localcap = local(
+            localcap = AutoLocalConnection.local_standalone(
                 """cd {} && {} {}""".format(
                     self.workload.workload_input_base_dir,
                     self.workload.post_run_hook,
                     self.workload.job_results_dir,
                 ),
-                capture=True,
             )
-            absl.logging.debug("[localhost] " + str(localcap))
+            absl.logging.debug("[localhost] " + str(localcap.stdout))
             absl.logging.debug("[localhost] " + str(localcap.stderr))
 
         absl.logging.info(

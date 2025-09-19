@@ -1,4 +1,4 @@
-from fabric.api import local  # type: ignore
+from utils.autolocal import AutoLocalConnection
 
 
 def get_deploy_dir() -> str:
@@ -7,5 +7,6 @@ def get_deploy_dir() -> str:
     Returns:
         Path to firesim/deploy directory.
     """
-    deploydir = local("pwd", capture=True)
+    res = AutoLocalConnection.local_standalone("pwd")
+    deploydir = res.stdout.strip()
     return deploydir

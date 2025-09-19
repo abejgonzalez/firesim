@@ -11,30 +11,25 @@ from absl import app, flags
 import absl.logging
 import logging
 
-from datetime import date
-import warnings
-from cryptography.utils import CryptographyDeprecationWarning
-with warnings.catch_warnings():
-    if date.today() < date(2025, 1, 1):
-        # Temporarily wave CryptographyDeprecationWarning while we wait on a paramiko-ng release
-        warnings.filterwarnings('ignore', category=CryptographyDeprecationWarning)
-    from fabric.api import local, hide, warn_only, env, execute, parallel # type: ignore
-
 import string
 from inspect import signature
 from pathlib import Path
 
 from runtools.runtime_config import RuntimeConfig
 
-from awstools.awstools import valid_aws_configure_creds, get_aws_userid, subscribe_to_firesim_topic, awsinit
+from awstools.awstools import awsinit
 from awstools.afitools import share_agfi_in_all_regions
 
 from buildtools.build_config_file import BuildConfigFile
+from buildtools.build_config import BuildConfig
 from buildtools.bitbuilders.f1 import F1BitBuilder
 
 from utils.streamlogger import StreamLogger, InfoStreamLogger
 from utils.filelineswap import file_line_swap
 from utils.io import firesim_input
+from utils.autolocal import AutoLocalConnection
+from fabric import Group # type: ignore
+from concurrent.futures import ThreadPoolExecutor
 
 from typing import Dict, Callable, Optional, TypedDict, get_type_hints, Tuple, List
 
@@ -113,17 +108,18 @@ def managerinit():
     absl.logging.info("Backing up initial config files, if they exist.")
     config_files = ["build", "build_recipes", "hwdb", "runtime"]
     for conf_file in config_files:
-        with warn_only(), hide('everything'):
-            m = local(f"cp config_{conf_file}.yaml sample-backup-configs/backup_config_{conf_file}.yaml", capture=True)
-            absl.logging.debug(m)
-            absl.logging.debug(m.stderr)
+        m = AutoLocalConnection.local_standalone(f"cp config_{conf_file}.yaml sample-backup-configs/backup_config_{conf_file}.yaml", warn=True, hide=True)
+        logging.debug(m.stdout)
+        logging.debug(m.stderr)
 
-    absl.logging.info("Creating initial config files from examples.")
-    with hide('everything'):
-        for conf_file in config_files:
-            m = local(f"cp sample-backup-configs/sample_config_{conf_file}.yaml config_{conf_file}.yaml", capture=True)
-            absl.logging.debug(m)
-            absl.logging.debug(m.stderr)
+    logging.info("Creating initial config files from examples.")
+    m = AutoLocalConnection.local_standalone("pwd")
+    logging.debug(m.stdout)
+    logging.debug(m.stderr)
+    for conf_file in config_files:
+        m = AutoLocalConnection.local_standalone(f"cp sample-backup-configs/sample_config_{conf_file}.yaml config_{conf_file}.yaml", hide=True)
+        logging.debug(m.stdout)
+        logging.debug(m.stderr)
 
     def get_indexes(lines: List[str], keyword_start: str, keyword_end: str)-> Tuple[int, int]:
         start_arg_idx = None
@@ -139,7 +135,7 @@ def managerinit():
 
         return start_arg_idx, end_arg_idx
 
-    absl.logging.info("Adding default overrides to config files")
+    logging.info("Adding default overrides to config files")
     if flags.FLAGS.platform == 'f1':
         runfarm_default_file = "run-farm-recipes/aws_ec2.yaml"
         with open(runfarm_default_file, "r") as f:
@@ -219,7 +215,7 @@ def managerinit():
             "managerinit replace end",
             bf_recipe_lines)
     else:
-        absl.logging.info(f"Unknown platform {flags.FLAGS.platform}. Skipping default config overrides.")
+        logging.info(f"Unknown platform {flags.FLAGS.platform}. Skipping default config overrides.")
 
     if flags.FLAGS.platform == 'f1':
         awsinit()
@@ -251,13 +247,14 @@ def buildbitstream(build_config_file: BuildConfigFile) -> None:
     hardware configs. """
 
     # forced to build locally
-    for build_config in build_config_file.builds_list:
-        execute(build_config.bitbuilder.replace_rtl, hosts=['localhost'])
-        execute(build_config.bitbuilder.build_driver, hosts=['localhost'])
+    with AutoLocalConnection("localhost") as conn:
+        for build_config in build_config_file.builds_list:
+            build_config.bitbuilder.replace_rtl(conn)
+            build_config.bitbuilder.build_driver(conn)
 
     def release_build_hosts_handler(sig, frame) -> None:
         """ Handler that prompts to release build farm hosts if you press ctrl-c. """
-        absl.logging.info("You pressed ctrl-c, so builds have been killed.")
+        logging.info("You pressed ctrl-c, so builds have been killed.")
 
         userconfirm = "yes"
         if not build_config_file.forceterminate:
@@ -265,9 +262,9 @@ def buildbitstream(build_config_file: BuildConfigFile) -> None:
 
         if userconfirm == "yes":
             build_config_file.release_build_hosts()
-            absl.logging.info("Build farm hosts released.")
+            logging.info("Build farm hosts released.")
         else:
-            absl.logging.info("Build farm release skipped. There may still be build farm hosts running.")
+            logging.info("Build farm release skipped. There may still be build farm hosts running.")
         sys.exit(0)
 
     signal.signal(signal.SIGINT, release_build_hosts_handler)
@@ -280,9 +277,8 @@ def buildbitstream(build_config_file: BuildConfigFile) -> None:
     # been assigned IP addresses
     build_config_file.wait_on_build_host_initializations()
 
-    @parallel
-    def parallel_build_helper(config_file: BuildConfigFile, bypass: bool = False) -> bool:
-        """Wrap parallel portion of ``build_bitstream``
+    def parallel_build_helper(conn: AutoLocalConnection, config_file: BuildConfigFile, bypass: bool = False) -> bool:
+        """Wrap parallel portion of `build_bitstream`
 
         Args:
             config_file: BuildConfigFile
@@ -291,19 +287,22 @@ def buildbitstream(build_config_file: BuildConfigFile) -> None:
         Returns:
             Boolean indicating if the build passed or not.
         """
-        build_config_file = config_file.get_build_by_ip(env.host_string)
-        return build_config_file.bitbuilder.build_bitstream(bypass)
+        build_config = config_file.get_build_by_ip(conn.host)
+        return build_config.bitbuilder.build_bitstream(conn, bypass)
 
     # run builds, then terminate instances
-    results = execute(parallel_build_helper, build_config_file, hosts=build_config_file.build_ip_set)
-    if False in results.values():
-        absl.logging.fatal("ERROR: A bitstream build failed.")
-        sys.exit(1)
+    group = Group.from_connections([AutoLocalConnection(h) for h in build_config_file.build_ip_set])
+    with ThreadPoolExecutor(max_workers=len(build_config_file.build_ip_set) if build_config_file.build_ip_set else 1) as executor:
+        results = list(executor.map(lambda conn: parallel_build_helper(conn, build_config_file), group))
+        if False in results:
+            logging.fatal("ERROR: A bitstream build failed.")
+            sys.exit(1)
 
 @register_task
 def builddriver(runtime_conf: RuntimeConfig) -> None:
     """ Only perform the driver build (host-processor side of an FPGA sim or
     an entire metasim)."""
+
     runtime_conf.build_driver()
 
 @register_task
@@ -324,10 +323,15 @@ def tar2afi(build_config_file: BuildConfigFile) -> None:
     NOTE: this is only useful if you also pass the --launchtime argument to firesim
     and specify an already existing launchtime for a previous, tarball generation
     """
+    def tar2afi_helper(build_config: BuildConfigFile, build_config_obj: BuildConfig) -> None:
+        assert isinstance(build_config_obj.bitbuilder, F1BitBuilder)
+        with AutoLocalConnection('localhost') as conn:
+            build_config_obj.bitbuilder.aws_create_afi(conn)
 
-    for build_config in build_config_file.builds_list:
-        assert isinstance(build_config.bitbuilder, F1BitBuilder)
-        execute(build_config.bitbuilder.aws_create_afi, build_config_file, build_config, hosts=['localhost'])
+    with ThreadPoolExecutor(max_workers=len(build_config_file.builds_list)) as executor:
+        futures = [executor.submit(tar2afi_helper, build_config_file, build) for build in build_config_file.builds_list]
+        for future in futures:
+            future.result()
 
 
 @register_task
@@ -374,7 +378,7 @@ def shareagfi(build_config_file: BuildConfigFile) -> None:
 
         userlist = build_config_file.acctids_to_sharewith
         share_agfi_in_all_regions(agfi, userlist)
-        absl.logging.info("AGFI '%s': %s has been shared with the users specified in share-with-accounts",
+        logging.info("AGFI '%s': %s has been shared with the users specified in share-with-accounts",
                         agfiname, agfi)
 
 
@@ -389,17 +393,8 @@ def check_env() -> None:
     """
     # make sure that sourceme-f1 was sourced
     if os.environ.get('FIRESIM_SOURCED') is None:
-        absl.logging.fatal("ERROR: You must source firesim/sourceme-manager.sh!")
+        logging.fatal("ERROR: You must source firesim/sourceme-manager.sh!")
         sys.exit(1)
-
-
-def setup_fabric() -> None:
-    # large timeouts, retry connections
-    env.timeout = 100
-    env.connection_attempts = 10
-    # we elastically spin instances up/down. we can easily get re-used IPs with
-    # different keys. also, probably won't get MITM'd
-    env.disable_known_hosts = True
 
 
 def try_override_task(argv) -> None:
@@ -458,9 +453,8 @@ def main(argv) -> None:
         exitcode = 0
         try:
             check_env()
-            setup_fabric()
-            absl.logging.info("FireSim Manager. Docs: https://docs.fires.im")
-            absl.logging.info("Running: %s\n", str(FLAGS.task))
+            logging.info("FireSim Manager. Docs: https://docs.fires.im")
+            logging.info("Running: %s\n", str(FLAGS.task))
             t = TASKS[FLAGS.task]
             if t['config']:
                 t['task'](t['config']())
@@ -468,10 +462,10 @@ def main(argv) -> None:
                 t['task']()
         except:
             # log all exceptions that make it this far
-            absl.logging.exception("Fatal error.")
+            logging.exception("Fatal error.")
             exitcode = 1
         finally:
-            absl.logging.info(f"""The full log of this run is:\n{dname}/{full_log_filename}""" )
+            logging.info(f"""The full log of this run is:\n{dname}/{full_log_filename}""" )
             sys.exit(exitcode)
 
 if __name__ == '__main__':

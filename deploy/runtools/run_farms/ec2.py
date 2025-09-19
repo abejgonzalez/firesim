@@ -6,8 +6,6 @@ from datetime import timedelta
 from collections import defaultdict
 import pprint
 
-from fabric.api import local  # type: ignore
-
 from awstools.awstools import (
     instances_sorted_by_avail_ip,
     get_run_instances_by_tag_type,

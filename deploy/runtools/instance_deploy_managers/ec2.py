@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from absl import logging
-from fabric.api import prefix, local, run, cd, warn_only, put, settings  # type: ignore
 import os
+from utils.autolocal import AutoLocalConnection
 
 from runtools.instance_deploy_manager import InstanceDeployManager
 from runtools.nbd_tracker import NBDTracker
@@ -31,17 +31,17 @@ class EC2InstanceDeployManager(InstanceDeployManager):
         log of the remote machine.  Useful for figuring what the manager is doing
         w.r.t output from kernel stuff on the remote node."""
         commd = """echo '{}' | sudo tee /dev/kmsg""".format(message)
-        run(commd, shell=True)
+        self.parent_node.connection.run(commd, shell=True)
 
     def get_and_install_aws_fpga_sdk(self) -> None:
         """Installs the aws-sdk. This gets us access to tools to flash the fpga."""
         if self.instance_assigned_simulations():
-            with prefix("cd ../"):
+            with self.parent_node.connection.prefix("cd ../"):
                 # use local version of aws_fpga on run farm nodes
-                aws_fpga_upstream_version = local(
+                result = AutoLocalConnection.local_standalone(
                     "git -C platforms/f1/aws-fpga describe --tags --always --dirty",
-                    capture=True,
                 )
+                aws_fpga_upstream_version = result.stdout.strip()
                 if "-dirty" in aws_fpga_upstream_version:
                     logging.fatal(
                         "Unable to use local changes to aws-fpga. Continuing without them."
@@ -51,65 +51,71 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                     aws_fpga_upstream_version
                 )
             )
-            with warn_only():
-                run("git clone https://github.com/aws/aws-fpga")
-                run("cd aws-fpga && git checkout " + aws_fpga_upstream_version)
-            with cd(f"/home/{os.environ['USER']}/aws-fpga"):
-                run("source sdk_setup.sh")
+            self.parent_node.connection.run(
+                "git clone https://github.com/aws/aws-fpga", warn=True
+            )
+            with self.parent_node.connection.cd("aws-fpga"):
+                self.parent_node.connection.run(
+                    "git checkout " + aws_fpga_upstream_version
+                )
+            with self.parent_node.connection.cd(f"/home/{os.environ['USER']}/aws-fpga"):
+                self.parent_node.connection.run("source sdk_setup.sh")
 
     def fpga_node_xdma(self) -> None:
         """Copy XDMA infra to remote node. This assumes that the driver was
         already built and that a binary exists in the directory on this machine
         """
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             self.instance_logger("""Copying AWS FPGA XDMA driver to remote node.""")
-            run(f"mkdir -p /home/{os.environ['USER']}/xdma/")
-            put(
+            conn.run(f"mkdir -p /home/{os.environ['USER']}/xdma/")
+            conn.put(
                 "../platforms/f1/aws-fpga/sdk/linux_kernel_drivers",
                 f"/home/{os.environ['USER']}/xdma/",
-                mirror_local_mode=True,
+                preserve_mode=True,
             )
-            with cd(
+            with conn.cd(
                 f"/home/{os.environ['USER']}/xdma/linux_kernel_drivers/xdma/"
-            ), prefix("export PATH=/usr/bin:$PATH"):
+            ), conn.prefix("export PATH=/usr/bin:$PATH"):
                 # prefix only needed if conda env is earlier in PATH
                 # see build-setup-nolog.sh for explanation.
-                run("make clean")
-                run("make")
+                conn.run("make clean")
+                conn.run("make")
 
     def unload_xrt_and_xocl(self) -> None:
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             self.instance_logger("Unloading XRT-related Kernel Modules.")
 
-            with warn_only():
-                # fpga mgmt tools seem to force load xocl after a flash now...
-                # so we just remove everything for good measure:
-                self.remote_kmsg("removing_xrt_start")
-                run("sudo systemctl stop mpd")
-                run("sudo yum remove -y xrt xrt-aws")
-                self.remote_kmsg("removing_xrt_end")
+            # fpga mgmt tools seem to force load xocl after a flash now...
+            # so we just remove everything for good measure:
+            self.remote_kmsg("removing_xrt_start")
+            conn.run("sudo systemctl stop mpd", warn=True)
+            conn.run("sudo yum remove -y xrt xrt-aws", warn=True)
+            self.remote_kmsg("removing_xrt_end")
 
     def unload_xdma(self) -> None:
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             self.instance_logger("Unloading XDMA Driver Kernel Module.")
 
-            with warn_only():
-                # fpga mgmt tools seem to force load xocl after a flash now...
-                # so we just remove everything for good measure:
-                self.remote_kmsg("removing_xdma_start")
-                run("sudo rmmod xdma")
-                self.remote_kmsg("removing_xdma_end")
+            # fpga mgmt tools seem to force load xocl after a flash now...
+            # so we just remove everything for good measure:
+            self.remote_kmsg("removing_xdma_start")
+            conn.run("sudo rmmod xdma", warn=True)
+            self.remote_kmsg("removing_xdma_end")
 
             # self.instance_logger("Waiting 10 seconds after removing kernel modules (esp. xocl).")
             # time.sleep(10)
 
     def clear_fpgas(self) -> None:
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             # we always clear ALL fpga slots
             for slotno in range(self.parent_node.MAX_SIM_SLOTS_ALLOWED):
                 self.instance_logger("""Clearing FPGA Slot {}.""".format(slotno))
                 self.remote_kmsg("""about_to_clear_fpga{}""".format(slotno))
-                run("""sudo fpga-clear-local-image -S {} -A""".format(slotno))
+                conn.run("""sudo fpga-clear-local-image -S {} -A""".format(slotno))
                 self.remote_kmsg("""done_clearing_fpga{}""".format(slotno))
 
             for slotno in range(self.parent_node.MAX_SIM_SLOTS_ALLOWED):
@@ -117,7 +123,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                     """Checking for Cleared FPGA Slot {}.""".format(slotno)
                 )
                 self.remote_kmsg("""about_to_check_clear_fpga{}""".format(slotno))
-                run(
+                conn.run(
                     """until sudo fpga-describe-local-image -S {} -R -H | grep -q "cleared"; do  sleep 1;  done""".format(
                         slotno
                     )
@@ -126,6 +132,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
 
     def flash_fpgas(self) -> None:
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             dummyagfi = None
             for slotno, firesimservernode in enumerate(self.parent_node.sim_slots):
                 agfi = firesimservernode.get_agfi()
@@ -133,7 +140,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                 self.instance_logger(
                     """Flashing FPGA Slot: {} with agfi: {}.""".format(slotno, agfi)
                 )
-                run(
+                conn.run(
                     """sudo fpga-load-local-image -S {} -I {} -A""".format(slotno, agfi)
                 )
 
@@ -151,7 +158,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                         slotno, dummyagfi
                     )
                 )
-                run(
+                conn.run(
                     """sudo fpga-load-local-image -S {} -I {} -A""".format(
                         slotno, dummyagfi
                     )
@@ -163,7 +170,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                         slotno, agfi
                     )
                 )
-                run(
+                conn.run(
                     """until sudo fpga-describe-local-image -S {} -R -H | grep -q "loaded"; do  sleep 1;  done""".format(
                         slotno
                     )
@@ -177,7 +184,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                         slotno, dummyagfi
                     )
                 )
-                run(
+                conn.run(
                     """until sudo fpga-describe-local-image -S {} -R -H | grep -q "loaded"; do  sleep 1;  done""".format(
                         slotno
                     )
@@ -193,7 +200,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
             # now load xdma
             self.instance_logger("Loading XDMA Driver Kernel Module.")
             # TODO: can make these values automatically be chosen based on link lat
-            run(
+            self.parent_node.connection.run(
                 f"sudo insmod /home/{os.environ['USER']}/xdma/linux_kernel_drivers/xdma/xdma.ko poll_mode=1"
             )
 
@@ -201,21 +208,21 @@ class EC2InstanceDeployManager(InstanceDeployManager):
         """start the vivado hw_server and virtual jtag on simulation instance."""
         if self.instance_assigned_simulations():
             self.instance_logger("Starting Vivado hw_server.")
-            run(
+            self.parent_node.connection.run(
                 """screen -S hw_server -d -m bash -c "script -f -c 'hw_server'"; sleep 1"""
             )
             self.instance_logger("Starting Vivado virtual JTAG.")
-            run(
+            self.parent_node.connection.run(
                 """screen -S virtual_jtag -d -m bash -c "script -f -c 'sudo fpga-start-virtual-jtag -P 10201 -S 0'"; sleep 1"""
             )
 
     def kill_ila_server(self) -> None:
         """Kill the vivado hw_server and virtual jtag"""
         if self.instance_assigned_simulations():
-            with warn_only():
-                run("sudo pkill -SIGKILL hw_server")
-            with warn_only():
-                run("sudo pkill -SIGKILL fpga-local-cmd")
+            self.parent_node.connection.run("sudo pkill -SIGKILL hw_server", warn=True)
+            self.parent_node.connection.run(
+                "sudo pkill -SIGKILL fpga-local-cmd", warn=True
+            )
 
     def infrasetup_instance(self, uridir: str) -> None:
         """Handle infrastructure setup for this instance."""

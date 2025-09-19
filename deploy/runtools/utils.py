@@ -8,7 +8,7 @@ from absl import logging
 from os import fspath
 from os.path import realpath
 from pathlib import Path
-from fabric.api import run, warn_only, hide, get, local, settings  # type: ignore
+from utils.autolocal import AutoLocalConnection
 import hashlib
 from tempfile import TemporaryDirectory
 
@@ -18,9 +18,8 @@ from buildtools.utils import get_deploy_dir
 from typing import List, Tuple, Type, Optional
 
 
-def has_sudo() -> bool:
-    with warn_only(), hide("warnings"):
-        return run("sudo -ln true").return_code == 0
+def has_sudo(conn: AutoLocalConnection) -> bool:
+    return conn.run("sudo -ln true", warn=True, hide=True).return_code == 0
 
 
 def get_local_shared_libraries(elf: str) -> List[Tuple[str, str]]:
@@ -41,45 +40,44 @@ def get_local_shared_libraries(elf: str) -> List[Tuple[str, str]]:
        on a different platform just because you have libraries that will
        link and load)
     """
-
-    os_flavor = local(
-        "grep '^ID=' /etc/os-release | awk -F= '{print $2}' | tr -d '\"'", capture=True
+    res = AutoLocalConnection.local_standalone(
+        "grep '^ID=' /etc/os-release | awk -F= '{print $2}' | tr -d '\"'"
     )
+    os_flavor = res.stdout.strip()
     logging.debug(f"Running on OS: {os_flavor}")
 
     if os_flavor not in ["ubuntu", "centos", "amzn", "debian", "rhel"]:
         raise ValueError(f"Unknown OS: {os_flavor}")
 
-    glibc_shared_libs = []
+    glibc_shared_libs: List[str] = []
     if os_flavor in ["ubuntu", "debian"]:
-        lines = []
-        with settings(warn_only=True):
-            dpkg_output = local(
-                "dpkg -S /usr/lib/x86_64-linux-gnu/libc.so*", capture=True
-            )
-            if dpkg_output.return_code == 1:
-                print(f"Warning got:\n{dpkg_output.stderr}")
-            lines = dpkg_output.split("\n")
-            pkgs = [":".join(l.split(":")[:1]) for l in lines]
+        lines: List[str] = []
+        dpkg_output = AutoLocalConnection.local_standalone(
+            "dpkg -S /usr/lib/x86_64-linux-gnu/libc.so*", warn=True
+        )
+        if dpkg_output.return_code == 1:
+            print(f"Warning got:\n{dpkg_output.stderr}")
+        lines = dpkg_output.stdout.strip().split("\n")
+        pkgs = [":".join(l.split(":")[:1]) for l in lines]
 
         logging.debug(pkgs)
 
         for pkg in pkgs:
-            dpkg_output_paths = local(
-                f"dpkg -L {pkg} | grep -P '\.so(\.|\s*$)'", capture=True
+            dpkg_output_paths = AutoLocalConnection.local_standalone(
+                f"dpkg -L {pkg} | grep -P '\.so(\.|\s*$)'"
             )
-            lines = dpkg_output.split("\n")
-            glibc_shared_libs.extend(dpkg_output_paths.stdout.split("\n"))
+            lines = dpkg_output_paths.stdout.strip().split("\n")
+            glibc_shared_libs.extend(lines)
 
         logging.debug(glibc_shared_libs)
     elif os_flavor in ["centos", "amzn", "rhel"]:
-        with settings(warn_only=True):
-            rpm_output = local(
-                "rpm -q -f /lib64/libc.so* --filesbypkg | grep -P '\.so(\.|\s*$)'"
-            )
-            if rpm_output.return_code == 1:
-                print(f"Warning got:\n{rpm_output.stderr}")
-            glibc_shared_libs.extend(rpm_output.split("\n"))
+        rpm_output = AutoLocalConnection.local_standalone(
+            "rpm -q -f /lib64/libc.so* --filesbypkg | grep -P '\.so(\.|\s*$)'",
+            warn=True,
+        )
+        if rpm_output.return_code == 1:
+            print(f"Warning got:\n{rpm_output.stderr}")
+        glibc_shared_libs.extend(rpm_output.stdout.split("\n"))
 
     libs = []
     logging.debug(f"Identifying ldd dependencies for: {elf}")
@@ -157,7 +155,7 @@ class MacAddress:
         # split into two hex char chunks
         import re
 
-        split_str_ver = re.findall("..?", str_ver)
+        split_str_ver = re.findall(".*?", str_ver)
         # insert colons
         return ":".join(split_str_ver)
 
@@ -177,10 +175,10 @@ def is_on_aws() -> bool:
     return get_localhost_instance_id() is not None
 
 
-def run_only_aws(*args, **kwargs) -> None:
+def run_only_aws(conn: AutoLocalConnection, *args, **kwargs) -> None:
     """Enforce that the Fabric run command is only run on AWS."""
     if is_on_aws():
-        run(*args, **kwargs)
+        conn.run(*args, **kwargs)
     else:
         sys.exit(1)
 
@@ -195,7 +193,11 @@ def get_md5(file):
 script_path = Path("/usr/local/bin")
 
 
-def check_script(remote_script_str: str, search_dir: Optional[Path] = None) -> None:
+def check_script(
+    conn: AutoLocalConnection,
+    remote_script_str: str,
+    search_dir: Optional[Path] = None,
+) -> None:
     """Given a remote_script (absolute or relative path), search for the
     script in a known location (based on it's name) in the local FireSim
     repo and compare it's contents to ensure they are the same.
@@ -207,13 +209,16 @@ def check_script(remote_script_str: str, search_dir: Optional[Path] = None) -> N
 
     with TemporaryDirectory() as tmp_dir:
         if remote_script.is_absolute():
-            r = remote_script
+            r: Path | str = remote_script
         else:
-            r = run(f"which {remote_script}")
-        get(str(r), tmp_dir)
+            res = conn.run(f"which {remote_script}")
+            r = res.stdout.strip()
+        conn.get(str(r), tmp_dir)
         local_script = f"{search_dir}/{remote_script.name}"
         if get_md5(local_script) != get_md5(f"{tmp_dir}/{remote_script.name}"):
             raise Exception(
-                f"""{remote_script} (on remote) differs from the current FireSim version of {local_script}. Ensure the proper FireSim scripts are sourced (and are the same version as this FireSim)"""
+                f"""
+{remote_script} (on remote) differs from the current FireSim version of {local_script}. Ensure the proper FireSim scripts are sourced (and are the same version as this FireSim)
+"""
             )
             sys.exit(1)

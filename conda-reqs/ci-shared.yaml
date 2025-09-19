@@ -35,9 +35,9 @@ dependencies:
     - fsspec
 
     - pygithub
+    - fabric
 
     - pip
     - pip:
-        - fab-classic>=1.19.2
         - azure-mgmt-resourcegraph # ci-only
         - bcrypt<4.0.0

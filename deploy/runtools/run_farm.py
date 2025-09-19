@@ -3,6 +3,7 @@ from __future__ import annotations
 from absl import logging
 import abc
 import os
+from utils.autolocal import AutoLocalConnection
 
 from utils.inheritors import inheritors
 
@@ -37,6 +38,7 @@ class RunHost(metaclass=abc.ABCMeta):
     """
 
     run_farm: RunFarm
+    connection: AutoLocalConnection
 
     # switch variables
     # restricted by default security group network model port alloc (10000 to 11000)
@@ -117,6 +119,7 @@ class RunHost(metaclass=abc.ABCMeta):
 
     def set_host(self, host: str) -> None:
         self.host = host
+        self.connection = AutoLocalConnection(host=host)
 
     def add_switch(self, firesimswitchnode: FireSimSwitchNode) -> None:
         """Add a switch to the next available switch slot."""
@@ -295,7 +298,9 @@ class RunFarm(metaclass=abc.ABCMeta):
 
     @abc.abstractmethod
     def terminate_run_farm(
-        self, terminate_some_dict: Dict[str, int], forceterminate: bool
+        self,
+        terminate_some_dict: Dict[str, int],
+        forceterminate: bool,
     ) -> None:
         """Terminate run hosts for simulations.
 

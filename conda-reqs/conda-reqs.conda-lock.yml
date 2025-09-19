@@ -13,7 +13,7 @@
 version: 1
 metadata:
   content_hash:
-    linux-64: e8439bc9cf7cb0e18f4aec308ac74f70f953d9dfd5833e33adafe0b4560d6624
+    linux-64: c35b7bfa1c72a96481d8dc54c3b0615dc2b919fb75a1030fc501952a11437b57
   channels:
   - url: conda-forge
     used_env_vars: []
@@ -262,15 +262,15 @@ package:
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     libgcc: '>=14'
-    aws-c-http: '>=0.10.4,<0.10.5.0a0'
     aws-c-cal: '>=0.9.2,<0.9.3.0a0'
-    aws-c-io: '>=0.21.4,<0.21.5.0a0'
-    aws-c-common: '>=0.12.4,<0.12.5.0a0'
+    aws-c-io: '>=0.22.0,<0.22.1.0a0'
+    aws-c-http: '>=0.10.4,<0.10.5.0a0'
     aws-c-sdkutils: '>=0.2.4,<0.2.5.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-auth-0.9.1-h4168de2_1.conda
+    aws-c-common: '>=0.12.4,<0.12.5.0a0'
+  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-auth-0.9.1-h48c9088_3.conda
   hash:
-    md5: b185b7b87ce93ea24f047549fa9b5b45
-    sha256: 49e91dbeeeee84055d3eea9f014e2985ef8a1834f3576daf5b54ef1c3c085269
+    md5: afdbdbe7f786f47a36a51fdc2fe91210
+    sha256: e9c3dece30c12dfac995a8386bd2d1225d0b5f14c0753fcf4fef086047f77048
   category: main
   optional: false
 - name: aws-c-cal
@@ -320,16 +320,16 @@ package:
   manager: conda
   platform: linux-64
   dependencies:
+    __glibc: '>=2.17,<3.0.a0'
     libstdcxx: '>=14'
     libgcc: '>=14'
-    __glibc: '>=2.17,<3.0.a0'
-    aws-c-io: '>=0.21.4,<0.21.5.0a0'
-    aws-checksums: '>=0.2.7,<0.2.8.0a0'
+    aws-c-io: '>=0.22.0,<0.22.1.0a0'
     aws-c-common: '>=0.12.4,<0.12.5.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-event-stream-0.5.6-h4d13e43_1.conda
+    aws-checksums: '>=0.2.7,<0.2.8.0a0'
+  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-event-stream-0.5.6-h82d11aa_3.conda
   hash:
-    md5: 302f9231aa71734fd67f2ca848346b8f
-    sha256: 10f7f9f4b48617853e3588da4c45d661ce5f3adde4ba4f1a83d0ab8b08e94e2b
+    md5: a6374ed86387e0b1967adc8d8988db86
+    sha256: 849d645bf5c7923d9b0d4ba02050714c856495e34b0328b46c0c968045691117
   category: main
   optional: false
 - name: aws-c-http
@@ -339,30 +339,30 @@ package:
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     libgcc: '>=14'
-    aws-c-io: '>=0.21.4,<0.21.5.0a0'
-    aws-c-common: '>=0.12.4,<0.12.5.0a0'
-    aws-c-compression: '>=0.3.1,<0.3.2.0a0'
     aws-c-cal: '>=0.9.2,<0.9.3.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-http-0.10.4-hbd4fbc6_1.conda
+    aws-c-compression: '>=0.3.1,<0.3.2.0a0'
+    aws-c-io: '>=0.22.0,<0.22.1.0a0'
+    aws-c-common: '>=0.12.4,<0.12.5.0a0'
+  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-http-0.10.4-h94feff3_3.conda
   hash:
-    md5: a40d48f311ffa4c2d7b3c724ac1b5445
-    sha256: 1acdfd55b8d229ed7a9e6d460f453198e7949c0d2d04b62ad3fe8e3b370dd45b
+    md5: 8dd69714ac24879be0865676eb333f6b
+    sha256: ce1fb6eb7a3bb633112b334647382c4a28a1bf85ab7b02b53a34aebc984a8e89
   category: main
   optional: false
 - name: aws-c-io
-  version: 0.21.4
+  version: 0.22.0
   manager: conda
   platform: linux-64
   dependencies:
-    libgcc: '>=14'
     __glibc: '>=2.17,<3.0.a0'
+    libgcc: '>=14'
+    aws-c-common: '>=0.12.4,<0.12.5.0a0'
     s2n: '>=1.5.25,<1.5.26.0a0'
     aws-c-cal: '>=0.9.2,<0.9.3.0a0'
-    aws-c-common: '>=0.12.4,<0.12.5.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-io-0.21.4-h88603f0_1.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-io-0.22.0-h88603f0_0.conda
   hash:
-    md5: f0a416a5d02acbec8fc1501d70b70e20
-    sha256: 07afb674d9d755f16f5ec4e5f19d7e88fecaf67cbc3e4058660734f0de213f79
+    md5: b6d54760394eb01b1b1b9beecaed3b97
+    sha256: 43180c048e96abc2d5bfaad62027302411c30aaeffd39b8cb4e45e77a30d5c98
   category: main
   optional: false
 - name: aws-c-mqtt
@@ -370,15 +370,15 @@ package:
   manager: conda
   platform: linux-64
   dependencies:
-    libgcc: '>=14'
     __glibc: '>=2.17,<3.0.a0'
+    libgcc: '>=14'
     aws-c-common: '>=0.12.4,<0.12.5.0a0'
-    aws-c-io: '>=0.21.4,<0.21.5.0a0'
+    aws-c-io: '>=0.22.0,<0.22.1.0a0'
     aws-c-http: '>=0.10.4,<0.10.5.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-mqtt-0.13.3-h680d5b3_4.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-mqtt-0.13.3-h2b1cf8c_6.conda
   hash:
-    md5: 590f21e46be44ee5739554e25866dd07
-    sha256: f38e30bc5e807ccb9eb93f40a27019324df369623df7c9d6c17aef8f73d19fa8
+    md5: 7bb5e26afec09a59283ec1783798d74a
+    sha256: e4d782791591d6d19e1ea196e1f9494a4c30b0a052555648b64098a682ce9703
   category: main
   optional: false
 - name: aws-c-s3
@@ -386,19 +386,19 @@ package:
   manager: conda
   platform: linux-64
   dependencies:
-    libgcc: '>=14'
     __glibc: '>=2.17,<3.0.a0'
+    libgcc: '>=14'
     openssl: '>=3.5.2,<4.0a0'
-    aws-c-auth: '>=0.9.1,<0.9.2.0a0'
-    aws-c-io: '>=0.21.4,<0.21.5.0a0'
-    aws-c-cal: '>=0.9.2,<0.9.3.0a0'
     aws-c-http: '>=0.10.4,<0.10.5.0a0'
     aws-c-common: '>=0.12.4,<0.12.5.0a0'
     aws-checksums: '>=0.2.7,<0.2.8.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-s3-0.8.6-h2635518_3.conda
+    aws-c-io: '>=0.22.0,<0.22.1.0a0'
+    aws-c-auth: '>=0.9.1,<0.9.2.0a0'
+    aws-c-cal: '>=0.9.2,<0.9.3.0a0'
+  url: https://conda.anaconda.org/conda-forge/linux-64/aws-c-s3-0.8.6-h4e5ac4b_5.conda
   hash:
-    md5: f9b62e5babc8a10980634e7f71b4f2c5
-    sha256: 173a5c362f63aff65fa46645673cfb28034c5e3d877921f05b92bc9847acc993
+    md5: 1557911474d926a8bd7b32a5f02bba35
+    sha256: 2e1fdbcbb3da881ae0eb381697f4f1ece2bd9f534b05e7ed9f21b0e6cbac6f32
   category: main
   optional: false
 - name: aws-c-sdkutils
@@ -444,7 +444,7 @@ package:
   category: main
   optional: false
 - name: awscli
-  version: 2.29.0
+  version: 2.30.2
   manager: conda
   platform: linux-64
   dependencies:
@@ -460,10 +460,10 @@ package:
     jmespath: '>=0.7.1,<1.1.0'
     urllib3: '>=1.25.4,<1.27'
     python_abi: 3.10.*
-  url: https://conda.anaconda.org/conda-forge/linux-64/awscli-2.29.0-py310hd3bfc61_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/awscli-2.30.2-py310hd3bfc61_0.conda
   hash:
-    md5: 66761354cefd36800165d904793791bd
-    sha256: e93ed41ecbdbbd1d9885ea4f8a16670849aea95fdd8e4df88b37fa73aeae2799
+    md5: a6dcbb78a4042abe88053c43d8b395b4
+    sha256: 260a779df11539bf6885f8933caefdca0577fba392ce6bd221d8199309358783
   category: main
   optional: false
 - name: awscrt
@@ -472,23 +472,23 @@ package:
   platform: linux-64
   dependencies:
     python: ''
-    libgcc: '>=14'
     __glibc: '>=2.17,<3.0.a0'
-    aws-checksums: '>=0.2.7,<0.2.8.0a0'
-    aws-c-common: '>=0.12.4,<0.12.5.0a0'
-    aws-c-event-stream: '>=0.5.6,<0.5.7.0a0'
-    aws-c-cal: '>=0.9.2,<0.9.3.0a0'
-    python_abi: 3.10.*
+    libgcc: '>=14'
     aws-c-s3: '>=0.8.6,<0.8.7.0a0'
-    aws-c-http: '>=0.10.4,<0.10.5.0a0'
     s2n: '>=1.5.25,<1.5.26.0a0'
+    aws-c-io: '>=0.22.0,<0.22.1.0a0'
+    aws-c-event-stream: '>=0.5.6,<0.5.7.0a0'
+    aws-checksums: '>=0.2.7,<0.2.8.0a0'
+    python_abi: 3.10.*
     aws-c-auth: '>=0.9.1,<0.9.2.0a0'
+    aws-c-common: '>=0.12.4,<0.12.5.0a0'
+    aws-c-cal: '>=0.9.2,<0.9.3.0a0'
+    aws-c-http: '>=0.10.4,<0.10.5.0a0'
     aws-c-mqtt: '>=0.13.3,<0.13.4.0a0'
-    aws-c-io: '>=0.21.4,<0.21.5.0a0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/awscrt-0.27.6-py310h36d66ca_2.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/awscrt-0.27.6-py310h21f09fc_4.conda
   hash:
-    md5: 86092a4ba002bab6767f9e5f6b3b5c3a
-    sha256: 4f4723cdf663949c7300ca8dfc643917af72327587d006c4f9424657758139e8
+    md5: 19bde9161e2ee3c1514e2c8ef15dd68e
+    sha256: 801b3a22b899d9bef9772c2153b6db1843af885fe87eeef0d929a41bfaca4800
   category: main
   optional: false
 - name: azure-common
@@ -504,22 +504,22 @@ package:
   category: main
   optional: false
 - name: azure-core
-  version: 1.35.0
+  version: 1.35.1
   manager: conda
   platform: linux-64
   dependencies:
-    python: '>=3.9'
+    python: '>=3.10'
     requests: '>=2.21.0'
     six: '>=1.11.0'
     typing_extensions: '>=4.6.0'
-  url: https://conda.anaconda.org/conda-forge/noarch/azure-core-1.35.0-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/azure-core-1.35.1-pyhd8ed1ab_0.conda
   hash:
-    md5: 325b93157ac0c9ef15b56350422156c8
-    sha256: f8d5b3d1538a6913c0ed83964758d0ba7dcb38efb891e9db0dc492c534b68d0f
+    md5: 084d8439be7cd71a21b291e9f658061b
+    sha256: 50c3b38eb4cde1e0d82dacb50a59ee8efd41d242b7dd6d70334ab06cb1bc4a2b
   category: main
   optional: false
 - name: azure-identity
-  version: 1.24.0
+  version: 1.25.0
   manager: conda
   platform: linux-64
   dependencies:
@@ -527,12 +527,12 @@ package:
     cryptography: '>=2.5'
     msal: '>=1.30.0'
     msal_extensions: '>=1.2.0'
-    python: '>=3.9'
+    python: '>=3.10'
     typing_extensions: '>=4.0.0'
-  url: https://conda.anaconda.org/conda-forge/noarch/azure-identity-1.24.0-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/azure-identity-1.25.0-pyhd8ed1ab_0.conda
   hash:
-    md5: f9e7494d1b07e96b7842272b493b05bf
-    sha256: 1525b7cf12c55ccc2713d9e00c6de127d3a18dd5a93be5843729df283f1e922a
+    md5: 44565c88bef9220022fb58c91d9cdb8a
+    sha256: a8287e58f7e844a9990f58c1dbc21425cd16823d1fc6c9174bc5213de04563a1
   category: main
   optional: false
 - name: azure-mgmt-compute
@@ -671,6 +671,21 @@ package:
     sha256: c5e04d9408a0047bd87156b1853a4ac31cb3a5ccdc52374d89c72cbdabe95002
   category: main
   optional: false
+- name: bcrypt
+  version: 4.3.0
+  manager: conda
+  platform: linux-64
+  dependencies:
+    python: ''
+    __glibc: '>=2.17,<3.0.a0'
+    libgcc: '>=14'
+    python_abi: 3.10.*
+  url: https://conda.anaconda.org/conda-forge/linux-64/bcrypt-4.3.0-py310hd8f68c5_2.conda
+  hash:
+    md5: 57ac870963c08a3b45b5dcd33bd15e42
+    sha256: 74d9e99c13ba0244b79004cc1ea8fc614f5061b783235abce9a40660284f1509
+  category: main
+  optional: false
 - name: binutils
   version: '2.44'
   manager: conda
@@ -755,18 +770,18 @@ package:
   category: main
   optional: false
 - name: boto3
-  version: 1.40.27
+  version: 1.40.31
   manager: conda
   platform: linux-64
   dependencies:
-    botocore: '>=1.40.27,<1.41.0'
+    botocore: '>=1.40.31,<1.41.0'
     jmespath: '>=0.7.1,<2.0.0'
     python: '>=3.10'
     s3transfer: '>=0.14.0,<0.15.0'
-  url: https://conda.anaconda.org/conda-forge/noarch/boto3-1.40.27-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/boto3-1.40.31-pyhd8ed1ab_0.conda
   hash:
-    md5: 9f5567e26ac6a50f98460e15fef176cf
-    sha256: 91f65b937a43e6d7e535f7365a891c65924a001f5dbe02df7bc9170316a9274d
+    md5: 789d425caa3a4488f5d56f21e10ee7ed
+    sha256: 5747c7df1ebcadaec680cbf5dc4dc3ef6ff8f3827a3fa52e9459dce5c3c083ce
   category: main
   optional: false
 - name: boto3-stubs
@@ -785,7 +800,7 @@ package:
   category: main
   optional: false
 - name: botocore
-  version: 1.40.27
+  version: 1.40.31
   manager: conda
   platform: linux-64
   dependencies:
@@ -793,24 +808,24 @@ package:
     python: '>=3.10'
     python-dateutil: '>=2.1,<3.0.0'
     urllib3: '>=1.25.4,!=2.2.0,<3'
-  url: https://conda.anaconda.org/conda-forge/noarch/botocore-1.40.27-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/botocore-1.40.31-pyhd8ed1ab_0.conda
   hash:
-    md5: 8a3f803014f9abab5d0ea12094db4d7e
-    sha256: 41c6c7e41034d403f7d3b10cfa9458c65799eabd93f6c5413080a06c410afc2e
+    md5: 4ea571e5fd4c439db7325a75c37ceed7
+    sha256: 4ed8627151d7931badfaa06c5b151a99d92bf62e509544569f8f97fd94f0db0e
   category: main
   optional: false
 - name: botocore-stubs
-  version: 1.40.27
+  version: 1.40.31
   manager: conda
   platform: linux-64
   dependencies:
     python: '>=3.10'
     types-awscrt: ''
     typing_extensions: '>=4.1.0'
-  url: https://conda.anaconda.org/conda-forge/noarch/botocore-stubs-1.40.27-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/botocore-stubs-1.40.31-pyhd8ed1ab_0.conda
   hash:
-    md5: 29bb417d81372f1c6a23a3377db992d9
-    sha256: b3c57c65f3ab24a4a1c662a7e32612b35f7c09b4c6cd15013d1e568d2edb3d52
+    md5: 8a90c24b11246cfdc89f7073dbbd5ce3
+    sha256: 5b5c709b3297c05524388914fea8c685fd82b44945831454288711b6b49611ec
   category: main
   optional: false
 - name: brotli
@@ -1391,6 +1406,18 @@ package:
     sha256: 8f5f995699a2d9dbdd62c61385bfeeb57c82a681a7c8c5313c395aa0ccab68a5
   category: main
   optional: false
+- name: decorator
+  version: 5.2.1
+  manager: conda
+  platform: linux-64
+  dependencies:
+    python: '>=3.9'
+  url: https://conda.anaconda.org/conda-forge/noarch/decorator-5.2.1-pyhd8ed1ab_0.conda
+  hash:
+    md5: 9ce473d1d1be1cc3810856a48b3fab32
+    sha256: c17c6b9937c08ad63cb20a26f403a3234088e57d4455600974a0ce865cb14017
+  category: main
+  optional: false
 - name: deprecated
   version: 1.2.18
   manager: conda
@@ -1559,6 +1586,22 @@ package:
   hash:
     md5: c9f6a4d589ac81b3867b95d6ba290829
     sha256: 0fa59f12836faefbef1426dc16cbba68a25a4ba48807213848115fd5cfb51a06
+  category: main
+  optional: false
+- name: fabric
+  version: 3.2.2
+  manager: conda
+  platform: linux-64
+  dependencies:
+    decorator: '>=5'
+    deprecated: '>=1.2'
+    invoke: '>=2.0'
+    paramiko: '>=2.4'
+    python: '>=3.9'
+  url: https://conda.anaconda.org/conda-forge/noarch/fabric-3.2.2-pyhd8ed1ab_1.conda
+  hash:
+    md5: 572e7a86f6323334b4b25375003149a1
+    sha256: 2ffc9220613f6e3ea59318d0249bdd59fe666e8781a213173ef5189934aa0601
   category: main
   optional: false
 - name: file
@@ -2240,6 +2283,18 @@ package:
     sha256: 0ec8f4d02053cd03b0f3e63168316530949484f80e16f5e2fb199a1d117a89ca
   category: main
   optional: false
+- name: invoke
+  version: 2.2.0
+  manager: conda
+  platform: linux-64
+  dependencies:
+    python: '>=3.9'
+  url: https://conda.anaconda.org/conda-forge/noarch/invoke-2.2.0-pyhd8ed1ab_1.conda
+  hash:
+    md5: 365e9cb87dccc17796c7ca29a25a0bce
+    sha256: 184cc3534940b29e292d49fccedaad98246ab401ca1ef3e31129d1afc320ed54
+  category: main
+  optional: false
 - name: isodate
   version: 0.7.2
   manager: conda
@@ -2341,16 +2396,16 @@ package:
   category: main
   optional: false
 - name: joserfc
-  version: 1.3.2
+  version: 1.3.3
   manager: conda
   platform: linux-64
   dependencies:
     cryptography: ''
     python: '>=3.10'
-  url: https://conda.anaconda.org/conda-forge/noarch/joserfc-1.3.2-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/joserfc-1.3.3-pyhd8ed1ab_0.conda
   hash:
-    md5: eb9a72e720ab36c0aa5696dba2d3bdc8
-    sha256: f2f579b5f5d2ee73202a7551dd70efec45c6f14f4c5f37e51fecd767ca799f36
+    md5: 72111b98c15296e372db8c6a8988e56b
+    sha256: 4639c68b80d5764f0b076b745c3c6a592055d8a1c7836865c7caf7b304771de5
   category: main
   optional: false
 - name: jq
@@ -3880,7 +3935,7 @@ package:
   category: main
   optional: false
 - name: mypy
-  version: 1.17.1
+  version: 1.18.1
   manager: conda
   platform: linux-64
   dependencies:
@@ -3893,10 +3948,10 @@ package:
     python_abi: 3.10.*
     tomli: '>=1.1.0'
     typing_extensions: '>=4.6.0'
-  url: https://conda.anaconda.org/conda-forge/linux-64/mypy-1.17.1-py310h7c4b9e2_1.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/mypy-1.18.1-py310h7c4b9e2_0.conda
   hash:
-    md5: dd0633f234031ef4428acba58d0efc32
-    sha256: ab6c81b992eaba3b0705bd756f08fc4ec32c82f681790308196877356d7289d1
+    md5: c53da53a466ec1f2ff00c02eb535ceed
+    sha256: 14e88314685bb9e4cfbf52d3cb5492b1a2cf120b9f8354894e26e3bada23f961
   category: main
   optional: false
 - name: mypy-boto3-s3
@@ -4102,17 +4157,17 @@ package:
   category: main
   optional: false
 - name: openssl
-  version: 3.5.2
+  version: 3.5.3
   manager: conda
   platform: linux-64
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     ca-certificates: ''
     libgcc: '>=14'
-  url: https://conda.anaconda.org/conda-forge/linux-64/openssl-3.5.2-h26f9b46_0.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/openssl-3.5.3-h26f9b46_0.conda
   hash:
-    md5: ffffb341206dd0dab0c36053c048d621
-    sha256: c9f54d4e8212f313be7b02eb962d0cb13a8dae015683a403d3accd4add3e520e
+    md5: 72b3dd72e4f0b88cdacf3421313480f0
+    sha256: 8c313f79fd9408f53922441fbb4e38f065e2251840f86862f05bdf613da7980f
   category: main
   optional: false
 - name: p11-kit
@@ -4192,6 +4247,22 @@ package:
     sha256: 23e0a3735ab44ec5f6610c2d7d96d084b698b06432b10ada5d086f3aac8952db
   category: main
   optional: false
+- name: paramiko
+  version: 4.0.0
+  manager: conda
+  platform: linux-64
+  dependencies:
+    bcrypt: '>=3.2'
+    cryptography: '>=3.3'
+    invoke: '>=2.0'
+    pynacl: '>=1.5'
+    python: '>=3.9'
+  url: https://conda.anaconda.org/conda-forge/noarch/paramiko-4.0.0-pyhd8ed1ab_0.conda
+  hash:
+    md5: 1a884d2b1ea21abfb73911dcdb8342e4
+    sha256: ce76d5a1fc6c7ef636cbdbf14ce2d601a1bfa0dd8d286507c1fd02546fccb94b
+  category: main
+  optional: false
 - name: pastel
   version: 0.2.1
   manager: conda
@@ -4205,16 +4276,16 @@ package:
   category: main
   optional: false
 - name: patch
-  version: 2.7.6
+  version: '2.8'
   manager: conda
   platform: linux-64
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
     libgcc: '>=14'
-  url: https://conda.anaconda.org/conda-forge/linux-64/patch-2.7.6-hb03c661_1004.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/patch-2.8-hb03c661_1002.conda
   hash:
-    md5: 1d7cd682c14b6f9589b948359f5ced30
-    sha256: e0d6a8c9a6294ba5ca48a4c2be5e49154b30e8c82f5d779116aa508d0171eb21
+    md5: eaa73c6e5aff5b28675147abc350d49a
+    sha256: 61d3a3ef79952014bf536ffd84828d3558fc58b332adb89ed198b77fb301c2c5
   category: main
   optional: false
 - name: pathable
@@ -4459,13 +4530,13 @@ package:
   platform: linux-64
   dependencies:
     __glibc: '>=2.17,<3.0.a0'
-    libgcc: '>=13'
+    libgcc: '>=14'
     python: '>=3.10,<3.11.0a0'
     python_abi: 3.10.*
-  url: https://conda.anaconda.org/conda-forge/linux-64/pycosat-0.6.6-py310ha75aee5_2.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/pycosat-0.6.6-py310h7c4b9e2_3.conda
   hash:
-    md5: 7f1e0601c4ecd1f1b8a6ade0886bc3d4
-    sha256: fc865585208aae3afdb528167a35f47422aae632b67ae286f3252605de8855a8
+    md5: 14ab9efb46276ca0d751c942381e90dd
+    sha256: 86d343a2122b55394fda137eaf5461b6e91ac459ffc6f5b4c78f69f00ffd1a12
   category: main
   optional: false
 - name: pycparser
@@ -4481,20 +4552,20 @@ package:
   category: main
   optional: false
 - name: pydantic
-  version: 2.11.7
+  version: 2.11.9
   manager: conda
   platform: linux-64
   dependencies:
     annotated-types: '>=0.6.0'
     pydantic-core: 2.33.2
-    python: '>=3.9'
+    python: '>=3.10'
     typing-extensions: '>=4.6.1'
     typing-inspection: '>=0.4.0'
     typing_extensions: '>=4.12.2'
-  url: https://conda.anaconda.org/conda-forge/noarch/pydantic-2.11.7-pyh3cfb1c2_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/pydantic-2.11.9-pyh3cfb1c2_0.conda
   hash:
-    md5: 1b337e3d378cde62889bb735c024b7a2
-    sha256: ee7823e8bc227f804307169870905ce062531d36c1dcf3d431acd65c6e0bd674
+    md5: a6db60d33fe1ad50314a46749267fdfc
+    sha256: c3ec0c2202d109cdd5cac008bf7a42b67d4aa3c4cc14b4ee3e00a00541eabd88
   category: main
   optional: false
 - name: pydantic-core
@@ -4602,7 +4673,7 @@ package:
   category: main
   optional: false
 - name: pynacl
-  version: 1.5.0
+  version: 1.6.0
   manager: conda
   platform: linux-64
   dependencies:
@@ -4613,10 +4684,10 @@ package:
     python: '>=3.10,<3.11.0a0'
     python_abi: 3.10.*
     six: ''
-  url: https://conda.anaconda.org/conda-forge/linux-64/pynacl-1.5.0-py310h7c4b9e2_5.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/pynacl-1.6.0-py310h7c4b9e2_0.conda
   hash:
-    md5: 33fb32e9c510a7812fc8dbf91bd1f3ce
-    sha256: b0306195d9b8a0eb02627c05e8e56c1eeabeda6d71f3b72e5f7b606810bf92f3
+    md5: ecfd18e5473e119321fa26c3e5c11a49
+    sha256: 77be38245934213ddd8f6f6aefaa3f6a59b3254b039fdb99ec92421b9c58ed4c
   category: main
   optional: false
 - name: pyopenssl
@@ -4633,15 +4704,15 @@ package:
   category: main
   optional: false
 - name: pyparsing
-  version: 3.2.3
+  version: 3.2.4
   manager: conda
   platform: linux-64
   dependencies:
     python: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/pyparsing-3.2.3-pyhe01879c_2.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/pyparsing-3.2.4-pyhcf101f3_0.conda
   hash:
-    md5: aa0028616c0750c773698fdc254b2b8d
-    sha256: afe32182b1090911b64ac0f29eb47e03a015d142833d8a917defd65d91c99b74
+    md5: bf1f1292fc78307956289707e85cb1bf
+    sha256: c3260cf948da6345770d75ae559d716e557580eddcd19623676931d172346969
   category: main
   optional: false
 - name: pysocks
@@ -5094,19 +5165,19 @@ package:
   category: main
   optional: false
 - name: secretstorage
-  version: 3.3.3
+  version: 3.4.0
   manager: conda
   platform: linux-64
   dependencies:
-    cryptography: ''
+    cryptography: '>=2.0'
     dbus: ''
     jeepney: '>=0.6'
     python: '>=3.10,<3.11.0a0'
     python_abi: 3.10.*
-  url: https://conda.anaconda.org/conda-forge/linux-64/secretstorage-3.3.3-py310hff52083_4.conda
+  url: https://conda.anaconda.org/conda-forge/linux-64/secretstorage-3.4.0-py310hff52083_0.conda
   hash:
-    md5: eab9f6615481e5547e5b70c8deec8621
-    sha256: 6b35c4062481ceecf4dde472ec028da48ede317f8ffabf196eed6a7eebf1a091
+    md5: 1fe1895d27183b8cb02fa3c2fbdd7cea
+    sha256: a84f710b37a0a7dacc62575332c6dd24ea63bf57862f8a7e21c0f13868edffa9
   category: main
   optional: false
 - name: sed
@@ -5259,7 +5330,7 @@ package:
   category: main
   optional: false
 - name: sphinx_rtd_theme
-  version: 3.0.1
+  version: 3.0.2
   manager: conda
   platform: linux-64
   dependencies:
@@ -5267,10 +5338,10 @@ package:
     python: '>=3.8'
     sphinx: '>=6,<9'
     sphinxcontrib-jquery: '>=4,<5'
-  url: https://conda.anaconda.org/conda-forge/noarch/sphinx_rtd_theme-3.0.1-pyha770c72_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/sphinx_rtd_theme-3.0.2-pyha770c72_0.conda
   hash:
-    md5: 740536f8a54250b1964e494c0bf5c9c3
-    sha256: b81e8b0a66dcff33f308909940c9127e51536b99a51167f3e7266e65e3473f7d
+    md5: cec0cc87b40171bc323a9d80b619c9c5
+    sha256: c5d1ef5801f56c3bba4088de6c02c10e7f5b195805997fc1af569cf3f33f92e4
   category: main
   optional: false
 - name: sphinxcontrib-applehelp
@@ -5380,17 +5451,17 @@ package:
   category: main
   optional: false
 - name: starlette
-  version: 0.47.3
+  version: 0.48.0
   manager: conda
   platform: linux-64
   dependencies:
     anyio: '>=3.6.2,<5'
     python: ''
     typing_extensions: '>=4.10.0'
-  url: https://conda.anaconda.org/conda-forge/noarch/starlette-0.47.3-pyhfdc7a7d_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/starlette-0.48.0-pyhfdc7a7d_0.conda
   hash:
-    md5: 7839e6127ef19c0a07fe798d9d1c436b
-    sha256: 12f1e9361138d23c787b321ee0a621a7a04b3918d790e13cef29e5e57f479506
+    md5: 1549ff806d9b81492d14eaec12e3935d
+    sha256: 9272bccaa0d7d0b0f925e1ffdac319493c4d25a8aed81b3904f62fe38ba7b047
   category: main
   optional: false
 - name: sysroot_linux-64
@@ -5520,15 +5591,15 @@ package:
   category: main
   optional: false
 - name: types-pyyaml
-  version: 6.0.12.20250822
+  version: 6.0.12.20250915
   manager: conda
   platform: linux-64
   dependencies:
     python: '>=3.10'
-  url: https://conda.anaconda.org/conda-forge/noarch/types-pyyaml-6.0.12.20250822-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/types-pyyaml-6.0.12.20250915-pyhd8ed1ab_0.conda
   hash:
-    md5: e0fef6e2ebfd24dd9297c03d75ad658b
-    sha256: 0f4e930443d1b9282a7b073dc4982b59a535283e74ed953697a5deae7afb3a0d
+    md5: 3c9919ecee97547fa14fea57e2a9bb54
+    sha256: 8d02b1e178294d80397dd0421d556f6523f39c7884d82025ab85f012ab30c767
   category: main
   optional: false
 - name: types-requests
@@ -5858,15 +5929,15 @@ package:
   category: main
   optional: false
 - name: xmltodict
-  version: 0.15.1
+  version: 1.0.0
   manager: conda
   platform: linux-64
   dependencies:
     python: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/xmltodict-0.15.1-pyhcf101f3_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/xmltodict-1.0.0-pyhcf101f3_0.conda
   hash:
-    md5: 93c315b608a36f8ca1cc39459e9655e4
-    sha256: af7aeb3ecba373ac4ddb712490335c657bd3ed3f2838b5caf7c795b1bf553005
+    md5: a4f915bbaa45407e91cce4f226a31925
+    sha256: bd10bfbf4a582e592b4554f5c4a581b82ce878cbbd92980093ac9ea70912deac
   category: main
   optional: false
 - name: xorg-fixesproto
@@ -6359,17 +6430,6 @@ package:
     sha256: 96f387a2c5562db4476f09f13bbab2192e764cac08ebbf3a34a95d9b1e4a59d6
   category: main
   optional: false
-- name: fab-classic
-  version: 1.20.1
-  manager: pip
-  platform: linux-64
-  dependencies:
-    paramiko-ng: '>=2.0'
-  url: https://files.pythonhosted.org/packages/d6/f7/038d6cceb1e0db7cc485f5f45cab02a89c06b1f21e2ef9ba6c2fdbd6528c/fab_classic-1.20.1-py3-none-any.whl
-  hash:
-    sha256: 38385a97cdfbd789cfd49c226deaa85845a2143e805de3abf3d20ba9114695ed
-  category: main
-  optional: false
 - name: icontract
   version: 2.7.1
   manager: pip
@@ -6401,18 +6461,6 @@ package:
   url: https://files.pythonhosted.org/packages/bd/d9/617e6af809bf3a1d468e0d58c3997b1dc219a9a9202e650d30c2fc85d481/mock-5.2.0-py3-none-any.whl
   hash:
     sha256: 7ba87f72ca0e915175596069dbbcc7c75af7b5e9b9bc107ad6349ede0819982f
-  category: main
-  optional: false
-- name: paramiko-ng
-  version: 2.9.0
-  manager: pip
-  platform: linux-64
-  dependencies:
-    bcrypt: '>=3'
-    cryptography: '>=2.6'
-  url: https://files.pythonhosted.org/packages/bd/b5/ee857862e2f405a7910d8667f539c49b2d02749f55c509acead989a223db/paramiko_ng-2.9.0-py2.py3-none-any.whl
-  hash:
-    sha256: f8ea035543296f97bc3066e806901d64ee77e3565267aef7d35579f282debe5c
   category: main
   optional: false
 - name: pylddwrap

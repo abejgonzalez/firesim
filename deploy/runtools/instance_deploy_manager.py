@@ -5,8 +5,7 @@ from __future__ import annotations
 import re
 from absl import logging
 import abc
-from fabric.api import prefix, local, run, env, cd, warn_only, put, settings, hide  # type: ignore
-from fabric.contrib.project import rsync_project  # type: ignore
+from utils.rsync import rsync
 from os.path import join as pjoin
 import os
 
@@ -78,9 +77,9 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
     def instance_logger(self, logstr: str, debug: bool = False) -> None:
         """Log with this host's info as prefix."""
         if debug:
-            logging.debug("""[{}] """.format(env.host_string) + logstr)
+            logging.debug("""[{}] """.format(self.parent_node.get_host()) + logstr)
         else:
-            logging.info("""[{}] """.format(env.host_string) + logstr)
+            logging.info("""[{}] """.format(self.parent_node.get_host()) + logstr)
 
     def sim_node_qcow(self) -> None:
         """If NBD is available and qcow2 support is required, install qemu-img
@@ -90,12 +89,12 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         if self.nbd_tracker is not None and self.parent_node.qcow2_support_required():
             self.instance_logger("""Setting up remote node for qcow2 disk images.""")
             # get qemu-nbd
-            run_only_aws("sudo yum -y install qemu-img")
+            run_only_aws(self.parent_node.connection, "sudo yum -y install qemu-img")
             # copy over kernel module
-            put(
+            self.parent_node.connection.put(
                 "../build/nbd.ko",
                 f"/home/{os.environ['USER']}/nbd.ko",
-                mirror_local_mode=True,
+                preserve_mode=True,
             )
 
     def load_nbd_module(self) -> None:
@@ -106,7 +105,8 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             self.instance_logger("Loading NBD Kernel Module.")
             self.unload_nbd_module()
             run_only_aws(
-                f"""sudo insmod /home/{os.environ['USER']}/nbd.ko nbds_max={self.nbd_tracker.NBDS_MAX}"""
+                self.parent_node.connection,
+                f"""sudo insmod /home/{os.environ['USER']}/nbd.ko nbds_max={self.nbd_tracker.NBDS_MAX}""",
             )
 
     def unload_nbd_module(self) -> None:
@@ -117,8 +117,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
 
             # disconnect all /dev/nbdX devices before rmmod
             self.disconnect_all_nbds_instance()
-            with warn_only():
-                run_only_aws("sudo rmmod nbd")
+            run_only_aws(self.parent_node.connection, "sudo rmmod nbd", warn=True)
 
     def disconnect_all_nbds_instance(self) -> None:
         """If NBD is available and qcow2 support is required, disconnect all
@@ -127,15 +126,14 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             self.instance_logger("Disconnecting all NBDs.")
 
             # warn_only, so we can call this even if there are no nbds
-            with warn_only():
-                # build up one large command with all the disconnects
-                fullcmd = []
-                for nbd_index in range(self.nbd_tracker.NBDS_MAX):
-                    fullcmd.append(
-                        """sudo qemu-nbd -d /dev/nbd{nbdno}""".format(nbdno=nbd_index)
-                    )
+            # build up one large command with all the disconnects
+            fullcmd = []
+            for nbd_index in range(self.nbd_tracker.NBDS_MAX):
+                fullcmd.append(
+                    """sudo qemu-nbd -d /dev/nbd{nbdno}""".format(nbdno=nbd_index)
+                )
 
-                run_only_aws("; ".join(fullcmd))
+            run_only_aws(self.parent_node.connection, "; ".join(fullcmd), warn=True)
 
     def get_remote_sim_dir_for_slot(self, slotno: int) -> str:
         """Returns the path on the remote for a given slot number."""
@@ -152,6 +150,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
     def copy_sim_slot_infrastructure(self, slotno: int, uridir: str) -> None:
         """copy all the simulation infrastructure to the remote node."""
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             assert slotno < len(
                 self.parent_node.sim_slots
             ), f"{slotno} can not index into sim_slots {len(self.parent_node.sim_slots)} on {self.parent_node.host}"
@@ -163,7 +162,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
 
             remote_sim_dir = self.get_remote_sim_dir_for_slot(slotno)
             remote_sim_rsync_dir = remote_sim_dir + "rsyncdir/"
-            run(f"mkdir -p {remote_sim_rsync_dir}")
+            conn.run(f"mkdir -p {remote_sim_rsync_dir}")
 
             files_to_copy = serv.get_required_files_local_paths()
 
@@ -173,21 +172,20 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
 
             for local_path, remote_path in files_to_copy:
                 # -z --inplace
-                rsync_cap = rsync_project(
-                    local_dir=local_path,
-                    remote_dir=pjoin(remote_sim_rsync_dir, remote_path),
+                rsync(
+                    conn,
+                    source=local_path,
+                    target=pjoin(remote_sim_rsync_dir, remote_path),
                     ssh_opts="-o StrictHostKeyChecking=no",
-                    extra_opts="-L",
-                    capture=True,
+                    rsync_opts="-L",
                 )
-                logging.debug(rsync_cap)
-                logging.debug(rsync_cap.stderr)
 
-            run(f"cp -r {remote_sim_rsync_dir}/* {remote_sim_dir}/", shell=True)
+            conn.run(f"cp -r {remote_sim_rsync_dir}/* {remote_sim_dir}/", shell=True)
 
     def extract_driver_tarball(self, slotno: int) -> None:
         """extract tarball that already exists on the remote node."""
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             assert slotno < len(self.parent_node.sim_slots)
             serv = self.parent_node.sim_slots[slotno]
 
@@ -196,12 +194,13 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             remote_sim_dir = self.get_remote_sim_dir_for_slot(slotno)
             options = "-xf"
 
-            with cd(remote_sim_dir):
-                run(f"tar {options} {hwcfg.get_driver_tar_filename()}")
+            with conn.cd(remote_sim_dir):
+                conn.run(f"tar {options} {hwcfg.get_driver_tar_filename()}")
 
     def copy_switch_slot_infrastructure(self, switchslot: int) -> None:
         """copy all the switch infrastructure to the remote node."""
         if self.instance_assigned_switches():
+            conn = self.parent_node.connection
             self.instance_logger(
                 """Copying switch simulation infrastructure for switch slot: {}.""".format(
                     switchslot
@@ -211,21 +210,22 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             remote_switch_dir = """{}/switch_slot_{}/""".format(
                 remote_home_dir, switchslot
             )
-            run("""mkdir -p {}""".format(remote_switch_dir))
+            conn.run("""mkdir -p {}""".format(remote_switch_dir))
 
             assert switchslot < len(self.parent_node.switch_slots)
             switch = self.parent_node.switch_slots[switchslot]
             files_to_copy = switch.get_required_files_local_paths()
             for local_path, remote_path in files_to_copy:
-                put(
+                conn.put(
                     local_path,
                     pjoin(remote_switch_dir, remote_path),
-                    mirror_local_mode=True,
+                    preserve_mode=True,
                 )
 
     def start_switch_slot(self, switchslot: int) -> None:
         """start a switch simulation."""
         if self.instance_assigned_switches():
+            conn = self.parent_node.connection
             self.instance_logger(
                 """Starting switch simulation for switch slot: {}.""".format(switchslot)
             )
@@ -235,12 +235,13 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             )
             assert switchslot < len(self.parent_node.switch_slots)
             switch = self.parent_node.switch_slots[switchslot]
-            with cd(remote_switch_dir):
-                run(switch.get_switch_start_command())
+            with conn.cd(remote_switch_dir):
+                conn.run(switch.get_switch_start_command())
 
     def copy_pipe_slot_infrastructure(self, pipeslot: int) -> None:
         """copy all the pipe infrastructure to the remote node."""
         if self.instance_assigned_pipes():
+            conn = self.parent_node.connection
             self.instance_logger(
                 """Copying pipe simulation infrastructure for pipe slot: {}.""".format(
                     pipeslot
@@ -248,21 +249,21 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             )
             remote_home_dir = self.parent_node.get_sim_dir()
             remote_pipe_dir = """{}/pipe_slot_{}/""".format(remote_home_dir, pipeslot)
-            run("""mkdir -p {}""".format(remote_pipe_dir))
+            conn.run("""mkdir -p {}""".format(remote_pipe_dir))
 
             assert pipeslot < len(self.parent_node.pipe_slots)
             pipe = self.parent_node.pipe_slots[pipeslot]
             files_to_copy = pipe.get_required_files_local_paths()
             for local_path, remote_path in files_to_copy:
-                put(
+                conn.put(
                     local_path,
                     pjoin(remote_pipe_dir, remote_path),
-                    mirror_local_mode=True,
                 )
 
     def start_pipe_slot(self, pipeslot: int) -> None:
         """start a pipe simulation."""
         if self.instance_assigned_pipes():
+            conn = self.parent_node.connection
             self.instance_logger(
                 """Starting pipe simulation for pipe slot: {}.""".format(pipeslot)
             )
@@ -270,12 +271,13 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             remote_pipe_dir = """{}/pipe_slot_{}/""".format(remote_home_dir, pipeslot)
             assert pipeslot < len(self.parent_node.pipe_slots)
             pipe = self.parent_node.pipe_slots[pipeslot]
-            with cd(remote_pipe_dir):
-                run(pipe.get_pipe_start_command(has_sudo()))
+            with conn.cd(remote_pipe_dir):
+                conn.run(pipe.get_pipe_start_command(has_sudo(conn)))
 
     def start_sim_slot(self, slotno: int) -> None:
         """start a simulation."""
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             self.instance_logger(
                 f"""Starting {self.sim_type_message} simulation for slot: {slotno}."""
             )
@@ -294,40 +296,41 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             sim_start_script_local_path = server.write_sim_start_script(
                 slotno, f"+slotid={slotno}"
             )
-            put(sim_start_script_local_path, remote_sim_dir)
+            conn.put(sim_start_script_local_path, remote_sim_dir)
 
-            with cd(remote_sim_dir):
-                run("chmod +x sim-run.sh")
-                run("./sim-run.sh")
+            with conn.cd(remote_sim_dir):
+                conn.run("chmod +x sim-run.sh")
+                conn.run("./sim-run.sh")
 
     def kill_switch_slot(self, switchslot: int) -> None:
         """kill the switch in slot switchslot."""
         if self.instance_assigned_switches():
+            conn = self.parent_node.connection
             self.instance_logger(
                 """Killing switch simulation for switchslot: {}.""".format(switchslot)
             )
             assert switchslot < len(self.parent_node.switch_slots)
             switch = self.parent_node.switch_slots[switchslot]
-            with warn_only():
-                run(switch.get_switch_kill_command())
+            conn.run(switch.get_switch_kill_command(), warn=True)
 
     def kill_pipe_slot(self, pipeslot: int) -> None:
         """kill the pipe in slot pipeslot."""
         if self.instance_assigned_pipes():
+            conn = self.parent_node.connection
             self.instance_logger(
                 """Killing pipe simulation for pipeslot: {}.""".format(pipeslot)
             )
             assert pipeslot < len(self.parent_node.pipe_slots)
             pipe = self.parent_node.pipe_slots[pipeslot]
-            with warn_only():
-                if has_sudo():
-                    run("sudo " + pipe.get_pipe_kill_command())
-                else:
-                    run(pipe.get_pipe_kill_command())
+            if has_sudo(conn):
+                conn.run("sudo " + pipe.get_pipe_kill_command(), warn=True)
+            else:
+                conn.run(pipe.get_pipe_kill_command(), warn=True)
 
     def kill_sim_slot(self, slotno: int) -> None:
         """kill the simulation in slot slotno."""
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             self.instance_logger(
                 f"""Killing {self.sim_type_message} simulation for slot: {slotno}."""
             )
@@ -335,8 +338,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
                 self.parent_node.sim_slots
             ), f"{slotno} can not index into sim_slots {len(self.parent_node.sim_slots)} on {self.parent_node.host}"
             server = self.parent_node.sim_slots[slotno]
-            with warn_only():
-                run(server.get_sim_kill_command(slotno))
+            conn.run(server.get_sim_kill_command(slotno), warn=True)
 
     def instance_assigned_simulations(self) -> bool:
         """return true if this instance has any assigned fpga simulations."""
@@ -351,12 +353,13 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         return len(self.parent_node.pipe_slots) != 0
 
     def remove_shm_files(self) -> None:
+        conn = self.parent_node.connection
         if is_on_aws():
-            run("sudo rm -rf /dev/shm/*")
+            conn.run("sudo rm -rf /dev/shm/*")
         else:
             cmd = f"{script_path}/firesim-remove-dev-shm"
-            check_script(cmd)
-            run(f"sudo {cmd}")
+            check_script(conn, cmd)
+            conn.run(f"sudo {cmd}")
 
     def start_pipe_slots(self) -> None:
         for slotno in range(len(self.parent_node.pipe_slots)):
@@ -417,33 +420,26 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         simdrivers = []
         switches = []
         pipes = []
-        with settings(warn_only=True), hide("everything"):
-            collect = run("screen -ls")
-            for line in collect.splitlines():
-                if "(Detached)" in line or "(Attached)" in line:
-                    line_stripped = line.strip()
-                    if "fsim" in line:
-                        re_search_results = re.search(
-                            "fsim([0-9][0-9]*)", line_stripped
-                        )
-                        assert re_search_results is not None
-                        line_stripped = re_search_results.group(0)
-                        line_stripped = line_stripped.replace("fsim", "")
-                        simdrivers.append(line_stripped)
-                    elif "switch" in line:
-                        re_search_results = re.search(
-                            "switch([0-9][0-9]*)", line_stripped
-                        )
-                        assert re_search_results is not None
-                        line_stripped = re_search_results.group(0)
-                        switches.append(line_stripped)
-                    elif "pipe" in line:
-                        re_search_results = re.search(
-                            "pipe([0-9][0-9]*)", line_stripped
-                        )
-                        assert re_search_results is not None
-                        line_stripped = re_search_results.group(0)
-                        pipes.append(line_stripped)
+        collect = self.parent_node.connection.run("screen -ls", warn=True, hide=True)
+        for line in collect.stdout.splitlines():
+            if "(Detached)" in line or "(Attached)" in line:
+                line_stripped = line.strip()
+                if "fsim" in line:
+                    re_search_results = re.search("fsim([0-9][0-9]*)", line_stripped)
+                    assert re_search_results is not None
+                    line_stripped = re_search_results.group(0)
+                    line_stripped = line_stripped.replace("fsim", "")
+                    simdrivers.append(line_stripped)
+                elif "switch" in line:
+                    re_search_results = re.search("switch([0-9][0-9]*)", line_stripped)
+                    assert re_search_results is not None
+                    line_stripped = re_search_results.group(0)
+                    switches.append(line_stripped)
+                elif "pipe" in line:
+                    re_search_results = re.search("pipe([0-9][0-9]*)", line_stripped)
+                    assert re_search_results is not None
+                    line_stripped = re_search_results.group(0)
+                    pipes.append(line_stripped)
         return {"switches": switches, "simdrivers": simdrivers, "pipes": pipes}
 
     def monitor_jobs_instance(

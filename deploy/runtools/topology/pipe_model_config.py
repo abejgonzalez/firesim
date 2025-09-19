@@ -7,9 +7,9 @@ import random
 import string
 from absl import logging
 import os
+from utils.autolocal import AutoLocalConnection
 
 from numpy import partition
-from fabric.api import local  # type: ignore
 
 from typing import List, Dict, TYPE_CHECKING
 
@@ -248,8 +248,8 @@ class AbstractPipeToPipeConfig:
 
         def local_logged(command: str) -> None:
             """Run local command with logging."""
-            localcap = local(command, capture=True)
-            logging.debug(localcap)
+            localcap = AutoLocalConnection.local_standalone(command)
+            logging.debug(localcap.stdout)
             logging.debug(localcap.stderr)
 
         # make a build dir for this pipe

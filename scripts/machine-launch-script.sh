@@ -255,6 +255,7 @@ set -o pipefail
         "s3fs==0.4.2" \
         "cryptography<41" \
         absl-py \
+        fabric \
     )
 
     if [[ "$CONDA_ENV_NAME" == "base" ]]; then
@@ -285,7 +286,6 @@ set -o pipefail
     # prefer creating the environment with a single invocation of
     # conda
     PIP_PKGS=( \
-        "fab-classic>=1.19.2" \
         azure-mgmt-resourcegraph \
     )
     if [[ -n "$PIP_PKGS[*]" ]]; then

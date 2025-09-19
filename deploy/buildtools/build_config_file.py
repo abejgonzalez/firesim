@@ -12,7 +12,6 @@ from buildtools.build_config import BuildConfig
 from buildtools.build_farm import BuildFarm
 from buildtools.build_farms.externally_provisioned import ExternallyProvisioned
 from buildtools.build_farms.ec2 import AWSEC2
-
 from utils.deepmerge import deep_merge
 
 # imports needed for python type checking
@@ -157,7 +156,8 @@ class BuildConfigFile:
 
         # do bitbuilder setup after all parsing is complete
         for build in self.builds_list:
-            build.bitbuilder.setup()
+            build_host = self.build_farm.get_build_host(build)
+            build.bitbuilder.setup(build_host.connection)
 
     def request_build_hosts(self) -> None:
         """Launch an instance for the builds. Exits the program if an IP address is reused."""

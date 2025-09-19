@@ -98,10 +98,10 @@ Verify that ``sim/output/f1/f1-midasexamples-GCD-NoConfig-DefaultF1Config/GCD.vc
 To do simple FireSim manager testing (**required for any Python change**), you can run the following script: ``regression/simple-singlenode-metasim-manager-test.py``.
 There are four tests that you should run with it:
 
-1. ./regression/simple-singlenode-metasim-manager-test.py localhost /scratch/abejgonza/FIRESIM_RUNS_DIR/ vcs
-2. ./regression/simple-singlenode-metasim-manager-test.py localhost /scratch/abejgonza/FIRESIM_RUNS_DIR/ verilator
-3. ./regression/simple-singlenode-metasim-manager-test.py as2 /scratch/abejgonza/FIRESIM_RUNS_DIR/ vcs
-4. ./regression/simple-singlenode-metasim-manager-test.py as2 /scratch/abejgonza/FIRESIM_RUNS_DIR/ verilator
+1. ``./regression/simple-singlenode-metasim-manager-test.py localhost /scratch/abejgonza/FIRESIM_RUNS_DIR/ vcs``
+2. ``./regression/simple-singlenode-metasim-manager-test.py localhost /scratch/abejgonza/FIRESIM_RUNS_DIR/ verilator``
+3. ``./regression/simple-singlenode-metasim-manager-test.py as2 /scratch/abejgonza/FIRESIM_RUNS_DIR/ vcs``
+4. ``./regression/simple-singlenode-metasim-manager-test.py as2 /scratch/abejgonza/FIRESIM_RUNS_DIR/ verilator``
 
 These tests, respectively test that the manager works locally/remotely and with VCS or Verilator (for RTL simulations).
 

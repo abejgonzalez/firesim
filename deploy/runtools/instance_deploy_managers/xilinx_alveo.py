@@ -7,8 +7,7 @@ import json
 import os
 from pathlib import Path
 
-from fabric.api import run, cd, put  # type: ignore
-from fabric.contrib.project import rsync_project  # type: ignore
+from utils.rsync import rsync
 
 from runtools.instance_deploy_manager import InstanceDeployManager
 from runtools.utils import check_script, script_path
@@ -32,35 +31,38 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
     def load_xdma(self) -> None:
         """load the xdma kernel module."""
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             # load xdma if unloaded
-            if run("lsmod | grep -wq xdma", warn_only=True).return_code != 0:
+            if conn.run("lsmod | grep -wq xdma", warn_only=True).return_code != 0:
                 self.instance_logger("Loading XDMA Driver Kernel Module.")
                 # must be installed to this path on sim. machine
                 cmd = f"{script_path}/firesim-load-xdma-module"
-                check_script(cmd)
-                run(f"sudo {cmd}", shell=True)
+                check_script(conn, cmd)
+                conn.run(f"sudo {cmd}", shell=True)
             else:
                 self.instance_logger("XDMA Driver Kernel Module already loaded.")
             cmd = f"{script_path}/firesim-chmod-xdma-perm"
-            check_script(cmd)
-            run(f"sudo {cmd}")
+            check_script(conn, cmd)
+            conn.run(f"sudo {cmd}")
 
     def unload_xdma(self) -> None:
         """unload the xdma kernel module."""
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             # unload xdma if loaded
-            if run("lsmod | grep -wq xdma", warn_only=True).return_code == 0:
+            if conn.run("lsmod | grep -wq xdma", warn_only=True).return_code == 0:
                 self.instance_logger("Unloading XDMA Driver Kernel Module.")
                 cmd = f"{script_path}/firesim-remove-xdma-module"
-                check_script(cmd)
-                run(f"sudo {cmd}", shell=True)
+                check_script(conn, cmd)
+                conn.run(f"sudo {cmd}", shell=True)
             else:
                 self.instance_logger("XDMA Driver Kernel Module already unloaded.")
 
     def slot_to_bdf(self, slotno: int, json_db: str) -> str:
         # get fpga information from db
+        conn = self.parent_node.connection
         self.instance_logger(f"""Determine BDF for {slotno}""")
-        collect = run(f"cat {json_db}")
+        collect = conn.run(f"cat {json_db}").stdout
         db = json.loads(collect)
         assert slotno < len(
             db
@@ -69,6 +71,7 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
 
     def flash_fpgas(self) -> None:
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             self.instance_logger("""Flash all FPGA Slots.""")
 
             for slotno, firesimservernode in enumerate(self.parent_node.sim_slots):
@@ -83,19 +86,19 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
                 bit = os.path.join(bitstream_tar_unpack_dir, "firesim.bit")
 
                 # at this point the tar file is in the sim slot
-                run(f"rm -rf {bitstream_tar_unpack_dir}")
-                run(f"tar xvf {remote_sim_dir}/{bitstream_tar} -C {remote_sim_dir}")
+                conn.run(f"rm -rf {bitstream_tar_unpack_dir}")
+                conn.run(
+                    f"tar xvf {remote_sim_dir}/{bitstream_tar} -C {remote_sim_dir}"
+                )
 
                 self.instance_logger(f"""Copying FPGA flashing scripts for {slotno}""")
-                rsync_cap = rsync_project(
-                    local_dir=f"../platforms/{self.PLATFORM_NAME}/scripts",
-                    remote_dir=remote_sim_dir,
+                rsync(
+                    conn,
+                    source=f"../platforms/{self.PLATFORM_NAME}/scripts",
+                    target=remote_sim_dir,
                     ssh_opts="-o StrictHostKeyChecking=no",
-                    extra_opts="-L -p",
-                    capture=True,
+                    rsync_opts="-L -p",
                 )
-                logging.debug(rsync_cap)
-                logging.debug(rsync_cap.stderr)
 
                 json_db = self.parent_node.get_fpga_db()
                 bdf = self.slot_to_bdf(slotno, json_db)
@@ -106,15 +109,17 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
                 # Use a system wide installed firesim-fpga-util.py
                 cmd = f"{script_path}/firesim-fpga-util.py"
                 check_script(
+                    conn,
                     cmd,
                     Path(
                         f"{get_deploy_dir()}/../platforms/{self.PLATFORM_NAME}/scripts"
                     ),
                 )
-                run(f"""{cmd} --bitstream {bit} --bdf {bdf} --fpga-db {json_db}""")
+                conn.run(f"""{cmd} --bitstream {bit} --bdf {bdf} --fpga-db {json_db}""")
 
     def change_pcie_perms(self) -> None:
         if self.instance_assigned_simulations():
+            conn = self.parent_node.connection
             self.instance_logger("""Change permissions on FPGA slot""")
 
             for slotno, firesimservernode in enumerate(self.parent_node.sim_slots):
@@ -124,11 +129,12 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
                     f"""Changing permissions on FPGA Slot: {slotno} (bdf:{bdf})"""
                 )
                 cmd = f"{script_path}/firesim-change-pcie-perms"
-                check_script(cmd)
-                run(f"""sudo {cmd} 0000:{bdf}""")
+                check_script(conn, cmd)
+                conn.run(f"""sudo {cmd} 0000:{bdf}""")
 
     def change_all_pcie_perms(self) -> None:
-        collect = run("lspci | grep -i xilinx")
+        conn = self.parent_node.connection
+        collect = conn.run("lspci | grep -i xilinx").stdout
 
         bdfs = [
             {"busno": "0x" + i[:2], "devno": "0x" + i[3:5], "capno": "0x" + i[6:7]}
@@ -144,8 +150,8 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
                 f"""Changing permissions on FPGA: bus:{busno}, dev:{devno}, cap:{capno}"""
             )
             cmd = f"{script_path}/firesim-change-pcie-perms"
-            check_script(cmd)
-            run(f"""sudo {cmd} 0000:{busno[2:]}:{devno[2:]}:{capno[2:]}""")
+            check_script(conn, cmd)
+            conn.run(f"""sudo {cmd} 0000:{busno[2:]}:{devno[2:]}:{capno[2:]}""")
 
     def infrasetup_instance(self, uridir: str) -> None:
         """Handle infrastructure setup for this platform."""
@@ -179,12 +185,13 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
                 self.copy_pipe_slot_infrastructure(slotno)
 
     def create_fpga_database(self, uridir: str) -> None:
+        conn = self.parent_node.connection
         self.instance_logger(f"""Creating FPGA database""")
 
         remote_home_dir = self.parent_node.get_sim_dir()
         remote_sim_dir = f"{remote_home_dir}/enumerate_fpgas_staging"
         remote_sim_rsync_dir = f"{remote_sim_dir}/rsyncdir/"
-        run(f"mkdir -p {remote_sim_rsync_dir}")
+        conn.run(f"mkdir -p {remote_sim_rsync_dir}")
 
         # only use the collateral from 1 driver (no need to copy all things)
         assert len(self.parent_node.sim_slots) > 0
@@ -198,50 +205,47 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
 
         for local_path, remote_path in files_to_copy:
             # -z --inplace
-            rsync_cap = rsync_project(
-                local_dir=local_path,
-                remote_dir=os.path.join(remote_sim_rsync_dir, remote_path),
+            rsync(
+                conn,
+                source=local_path,
+                target=os.path.join(remote_sim_rsync_dir, remote_path),
                 ssh_opts="-o StrictHostKeyChecking=no",
-                extra_opts="-L",
-                capture=True,
+                rsync_opts="-L",
             )
-            logging.debug(rsync_cap)
-            logging.debug(rsync_cap.stderr)
 
-        run(f"cp -r {remote_sim_rsync_dir}/* {remote_sim_dir}/", shell=True)
+        conn.run(f"cp -r {remote_sim_rsync_dir}/* {remote_sim_dir}/", shell=True)
 
-        rsync_cap = rsync_project(
-            local_dir=f"../platforms/{self.PLATFORM_NAME}/scripts",
-            remote_dir=remote_sim_dir + "/",
+        rsync(
+            conn,
+            source=f"../platforms/{self.PLATFORM_NAME}/scripts",
+            target=remote_sim_dir + "/",
             ssh_opts="-o StrictHostKeyChecking=no",
-            extra_opts="-L -p",
-            capture=True,
+            rsync_opts="-L -p",
         )
-        logging.debug(rsync_cap)
-        logging.debug(rsync_cap.stderr)
 
         bitstream_tar = hwcfg.get_bitstream_tar_filename()
         bitstream_tar_unpack_dir = f"{remote_sim_dir}/{self.PLATFORM_NAME}"
         bitstream = f"{remote_sim_dir}/{self.PLATFORM_NAME}/firesim.bit"
 
-        with cd(remote_sim_dir):
-            run(f"tar -xf {hwcfg.get_driver_tar_filename()}")
+        with conn.cd(remote_sim_dir):
+            conn.run(f"tar -xf {hwcfg.get_driver_tar_filename()}")
 
         # at this point the tar file is in the sim slot
-        run(f"rm -rf {bitstream_tar_unpack_dir}")
-        run(f"tar xvf {remote_sim_dir}/{bitstream_tar} -C {remote_sim_dir}")
+        conn.run(f"rm -rf {bitstream_tar_unpack_dir}")
+        conn.run(f"tar xvf {remote_sim_dir}/{bitstream_tar} -C {remote_sim_dir}")
 
         driver = f"{remote_sim_dir}/FireSim-{self.PLATFORM_NAME}"
         json_db = self.parent_node.get_fpga_db()
 
-        with cd(remote_sim_dir):
+        with conn.cd(remote_sim_dir):
             # Use a system wide installed firesim-generate-fpga-db.py
             cmd = f"{script_path}/firesim-generate-fpga-db.py"
             check_script(
+                conn,
                 cmd,
                 Path(f"{get_deploy_dir()}/../platforms/{self.PLATFORM_NAME}/scripts"),
             )
-            run(
+            conn.run(
                 f"""{cmd} --bitstream {bitstream} --driver {driver} --out-db-json {json_db}"""
             )
 
@@ -294,11 +298,11 @@ class XilinxAlveoInstanceDeployManager(InstanceDeployManager):
             sim_start_script_local_path = server.write_sim_start_script(
                 slotno, extra_args
             )
-            put(sim_start_script_local_path, remote_sim_dir)
+            self.parent_node.connection.put(sim_start_script_local_path, remote_sim_dir)
 
-            with cd(remote_sim_dir):
-                run("chmod +x sim-run.sh")
-                run("./sim-run.sh")
+            with self.parent_node.connection.cd(remote_sim_dir):
+                self.parent_node.connection.run("chmod +x sim-run.sh")
+                self.parent_node.connection.run("./sim-run.sh")
 
 
 class XilinxAlveoU250InstanceDeployManager(XilinxAlveoInstanceDeployManager):

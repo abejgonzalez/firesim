@@ -7,9 +7,8 @@ import random
 import string
 from absl import logging
 import os
-from fabric.api import prefix, local, run, env, lcd, parallel, settings  # type: ignore
-from fabric.contrib.console import confirm  # type: ignore
-from fabric.contrib.project import rsync_project  # type: ignore
+from utils.autolocal import AutoLocalConnection
+from utils.rsync import rsync
 
 from buildtools.bitbuilder import BitBuilder
 from buildtools.utils import get_deploy_dir
@@ -58,13 +57,15 @@ class F1BitBuilder(BitBuilder):
                 # in tutorial mode, special s3 bucket name
                 self.s3_bucketname = aws_resource_names_dict["s3bucketname"]
 
-    def setup(self) -> None:
+    def setup(self, conn: AutoLocalConnection) -> None:
         auto_create_bucket(self.s3_bucketname)
 
         # check to see email notifications can be subscribed
         get_snsname_arn()
 
-    def cl_dir_setup(self, chisel_quintuplet: str, dest_build_dir: str) -> str:
+    def cl_dir_setup(
+        self, conn: AutoLocalConnection, chisel_quintuplet: str, dest_build_dir: str
+    ) -> str:
         """Setup CL_DIR on build host.
 
         Args:
@@ -86,31 +87,27 @@ class F1BitBuilder(BitBuilder):
         # do the rsync, but ignore any checkpoints that might exist on this machine
         # (in case builds were run locally)
         # extra_opts -l preserves symlinks
-        run(f"mkdir -p {dest_f1_platform_dir}")
-        rsync_cap = rsync_project(
-            local_dir=local_awsfpga_dir,
-            remote_dir=dest_f1_platform_dir,
+        conn.run(f"mkdir -p {dest_f1_platform_dir}")
+        rsync(
+            conn,
+            source=local_awsfpga_dir,
+            target=dest_f1_platform_dir,
             ssh_opts="-o StrictHostKeyChecking=no",
             exclude=["hdk/cl/developer_designs/cl_*"],
-            extra_opts="-l",
-            capture=True,
+            rsync_opts="-l",
         )
-        logging.debug(rsync_cap)
-        logging.debug(rsync_cap.stderr)
-        rsync_cap = rsync_project(
-            local_dir=f"{local_awsfpga_dir}/{fpga_build_postfix}/*",
-            remote_dir=f"{dest_awsfpga_dir}/{fpga_build_postfix}",
+        rsync(
+            conn,
+            source=f"{local_awsfpga_dir}/{fpga_build_postfix}/*",
+            target=f"{dest_awsfpga_dir}/{fpga_build_postfix}",
             exclude=["build/checkpoints"],
             ssh_opts="-o StrictHostKeyChecking=no",
-            extra_opts="-l",
-            capture=True,
+            rsync_opts="-l",
         )
-        logging.debug(rsync_cap)
-        logging.debug(rsync_cap.stderr)
 
         return f"{dest_awsfpga_dir}/{fpga_build_postfix}"
 
-    def build_bitstream(self, bypass: bool = False) -> bool:
+    def build_bitstream(self, conn: AutoLocalConnection, bypass: bool = False) -> bool:
         """Run Vivado, convert tar -> AGFI/AFI, and then terminate the instance at the end.
 
         Args:
@@ -155,6 +152,7 @@ class F1BitBuilder(BitBuilder):
 
         # 'cl_dir' holds the eventual directory in which vivado will run.
         cl_dir = self.cl_dir_setup(
+            conn,
             self.build_config.get_chisel_quintuplet(),
             build_farm.get_build_host(self.build_config).dest_build_dir,
         )
@@ -162,49 +160,46 @@ class F1BitBuilder(BitBuilder):
         vivado_rc = 0
 
         # copy script to the cl_dir and execute
-        rsync_cap = rsync_project(
-            local_dir=f"{local_deploy_dir}/../platforms/f1/build-bitstream.sh",
-            remote_dir=f"{cl_dir}/",
+        rsync(
+            conn,
+            source=f"{local_deploy_dir}/../platforms/f1/build-bitstream.sh",
+            target=f"{cl_dir}/",
             ssh_opts="-o StrictHostKeyChecking=no",
-            extra_opts="-l",
-            capture=True,
+            rsync_opts="-l",
         )
-        logging.debug(rsync_cap)
-        logging.debug(rsync_cap.stderr)
 
         # get the frequency and strategy
         fpga_frequency = self.build_config.get_frequency()
         build_strategy = self.build_config.get_strategy().name
 
-        with InfoStreamLogger("stdout"), settings(warn_only=True):
-            vivado_result = run(
-                f"{cl_dir}/build-bitstream.sh --cl_dir {cl_dir} --frequency {fpga_frequency} --strategy {build_strategy}"
+        with InfoStreamLogger("stdout"):
+            vivado_result = conn.run(
+                f"{cl_dir}/build-bitstream.sh --cl_dir {cl_dir} --frequency {fpga_frequency} --strategy {build_strategy}",
+                warn=True,
             )
             vivado_rc = vivado_result.return_code
 
-            if vivado_result != 0:
+            if vivado_rc != 0:
                 logging.info("Printing error output:")
-                for line in vivado_result.splitlines()[-100:]:
+                for line in vivado_result.stdout.splitlines()[-100:]:
                     logging.info(line)
 
         # put build results in the result-build area
 
-        rsync_cap = rsync_project(
-            local_dir=f"{local_results_dir}/",
-            remote_dir=cl_dir,
+        rsync(
+            conn,
+            source=f"{local_results_dir}/",
+            target=cl_dir,
             ssh_opts="-o StrictHostKeyChecking=no",
             upload=False,
-            extra_opts="-l",
-            capture=True,
+            rsync_opts="-l",
         )
-        logging.debug(rsync_cap)
-        logging.debug(rsync_cap.stderr)
 
         if vivado_rc != 0:
             on_build_failure()
             return False
 
-        if not self.aws_create_afi():
+        if not self.aws_create_afi(conn):
             on_build_failure()
             return False
 
@@ -212,7 +207,7 @@ class F1BitBuilder(BitBuilder):
 
         return True
 
-    def aws_create_afi(self) -> Optional[bool]:
+    def aws_create_afi(self, conn: AutoLocalConnection) -> Optional[bool]:
         """Convert the tarball created by Vivado build into an Amazon Global FPGA Image (AGFI).
 
         Args:
@@ -237,7 +232,7 @@ class F1BitBuilder(BitBuilder):
         # append the build node IP + a random string to diff them in s3
         global_append = (
             "-"
-            + str(env.host_string)
+            + str(conn.host)
             + "-"
             + "".join(
                 random.SystemRandom().choice(string.ascii_uppercase + string.digits)
@@ -246,85 +241,83 @@ class F1BitBuilder(BitBuilder):
             + ".tar"
         )
 
-        with lcd(
-            f"{local_results_dir}/cl_{self.build_config.get_chisel_quintuplet()}/build/checkpoints/to_aws/"
-        ):
-            files = local("ls *.tar", capture=True)
-            logging.debug(files)
-            logging.debug(files.stderr)
-            tarfile = files.split()[-1]
-            s3_tarfile = tarfile + global_append
-            localcap = local(
-                "aws s3 cp " + tarfile + " s3://" + s3bucket + "/dcp/" + s3_tarfile,
-                capture=True,
-            )
-            logging.debug(localcap)
-            logging.debug(localcap.stderr)
-            agfi_afi_ids = local(
-                f"""aws ec2 create-fpga-image --input-storage-location Bucket={s3bucket},Key={"dcp/" + s3_tarfile} --logs-storage-location Bucket={s3bucket},Key={"logs/"} --name "{afiname}" --description "{description}" """,
-                capture=True,
-            )
-            logging.debug(agfi_afi_ids)
-            logging.debug(agfi_afi_ids.stderr)
-            logging.debug("create-fpge-image result: " + str(agfi_afi_ids))
-            ids_as_dict = json.loads(agfi_afi_ids)
-            agfi = ids_as_dict["FpgaImageGlobalId"]
-            afi = ids_as_dict["FpgaImageId"]
-            logging.info("Resulting AGFI: " + str(agfi))
-            logging.info("Resulting AFI: " + str(afi))
-
-        logging.info("Waiting for create-fpga-image completion.")
-        checkstate = "pending"
-        with lcd(local_results_dir):
-            while checkstate == "pending":
-                imagestate = local(
-                    f"aws ec2 describe-fpga-images --fpga-image-id {afi} | tee AGFI_INFO",
-                    capture=True,
+        with AutoLocalConnection("localhost") as localconn:
+            with localconn.cd(
+                f"{local_results_dir}/cl_{self.build_config.get_chisel_quintuplet()}/build/checkpoints/to_aws/"
+            ):
+                files_res = localconn.run("ls *.tar")
+                files = files_res.stdout
+                logging.debug(files)
+                tarfile = files.split()[-1]
+                s3_tarfile = tarfile + global_append
+                localcap = localconn.run(
+                    "aws s3 cp " + tarfile + " s3://" + s3bucket + "/dcp/" + s3_tarfile,
                 )
-                state_as_dict = json.loads(imagestate)
-                checkstate = state_as_dict["FpgaImages"][0]["State"]["Code"]
-                logging.info("Current state: " + str(checkstate))
-                time.sleep(10)
-
-        if checkstate == "available":
-            # copy the image to all regions for the current user
-            copy_afi_to_all_regions(afi)
-
-            message_title = "FireSim FPGA Build Completed"
-            agfi_entry = afiname + ":\n"
-            agfi_entry += "    agfi: " + agfi + "\n"
-            agfi_entry += "    deploy_quintuplet_override: null\n"
-            agfi_entry += "    custom_runtime_config: null\n"
-            message_body = (
-                "Your AGFI has been created!\nAdd\n\n"
-                + agfi_entry
-                + "\nto your config_hwdb.yaml to use this hardware configuration."
-            )
-
-            send_firesim_notification(message_title, message_body)
-
-            logging.info(message_title)
-            logging.info(message_body)
-
-            # for convenience when generating a bunch of images. you can just
-            # cat all the files in this directory after your builds finish to get
-            # all the entries to copy into config_hwdb.yaml
-            hwdb_entry_file_location = f"{local_deploy_dir}/built-hwdb-entries/"
-            local("mkdir -p " + hwdb_entry_file_location)
-            with open(hwdb_entry_file_location + "/" + afiname, "w") as outputfile:
-                outputfile.write(agfi_entry)
-
-            if self.build_config.post_build_hook:
-                localcap = local(
-                    f"{self.build_config.post_build_hook} {local_results_dir}",
-                    capture=True,
+                logging.debug(localcap.stdout)
+                logging.debug(localcap.stderr)
+                agfi_afi_ids = localconn.run(
+                    f"""aws ec2 create-fpga-image --input-storage-location Bucket={s3bucket},Key={"dcp/" + s3_tarfile} --logs-storage-location Bucket={s3bucket},Key={"logs/"} --name "{afiname}" --description "{description}" """,
                 )
-                logging.debug("[localhost] " + str(localcap))
-                logging.debug("[localhost] " + str(localcap.stderr))
+                logging.debug(agfi_afi_ids.stdout)
+                logging.debug(agfi_afi_ids.stderr)
+                logging.debug("create-fpge-image result: " + str(agfi_afi_ids.stdout))
+                ids_as_dict = json.loads(agfi_afi_ids.stdout)
+                agfi = ids_as_dict["FpgaImageGlobalId"]
+                afi = ids_as_dict["FpgaImageId"]
+                logging.info("Resulting AGFI: " + str(agfi))
+                logging.info("Resulting AFI: " + str(afi))
 
-            logging.info(
-                f"Build complete! AFI ready. See {os.path.join(hwdb_entry_file_location,afiname)}."
-            )
-            return True
-        else:
-            return None
+            logging.info("Waiting for create-fpga-image completion.")
+            checkstate = "pending"
+            with localconn.cd(local_results_dir):
+                while checkstate == "pending":
+                    imagestate_res = localconn.run(
+                        f"aws ec2 describe-fpga-images --fpga-image-id {afi} | tee AGFI_INFO",
+                    )
+                    imagestate = imagestate_res.stdout
+                    state_as_dict = json.loads(imagestate)
+                    checkstate = state_as_dict["FpgaImages"][0]["State"]["Code"]
+                    logging.info("Current state: " + str(checkstate))
+                    time.sleep(10)
+
+            if checkstate == "available":
+                # copy the image to all regions for the current user
+                copy_afi_to_all_regions(afi)
+
+                message_title = "FireSim FPGA Build Completed"
+                agfi_entry = afiname + ":\n"
+                agfi_entry += "    agfi: " + agfi + "\n"
+                agfi_entry += "    deploy_quintuplet_override: null\n"
+                agfi_entry += "    custom_runtime_config: null\n"
+                message_body = (
+                    "Your AGFI has been created!\nAdd\n\n"
+                    + agfi_entry
+                    + "\nto your config_hwdb.yaml to use this hardware configuration."
+                )
+
+                send_firesim_notification(message_title, message_body)
+
+                logging.info(message_title)
+                logging.info(message_body)
+
+                # for convenience when generating a bunch of images. you can just
+                # cat all the files in this directory after your builds finish to get
+                # all the entries to copy into config_hwdb.yaml
+                hwdb_entry_file_location = f"{local_deploy_dir}/built-hwdb-entries/"
+                localconn.run("mkdir -p " + hwdb_entry_file_location)
+                with open(hwdb_entry_file_location + "/" + afiname, "w") as outputfile:
+                    outputfile.write(agfi_entry)
+
+                if self.build_config.post_build_hook:
+                    localcap = localconn.run(
+                        f"{self.build_config.post_build_hook} {local_results_dir}",
+                    )
+                    logging.debug("[localhost] " + str(localcap.stdout))
+                    logging.debug("[localhost] " + str(localcap.stderr))
+
+                logging.info(
+                    f"Build complete! AFI ready. See {os.path.join(hwdb_entry_file_location,afiname)}."
+                )
+                return True
+            else:
+                return None

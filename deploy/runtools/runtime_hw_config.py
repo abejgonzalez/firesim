@@ -5,8 +5,8 @@ import os
 import sys
 from pathlib import Path
 
-from fabric.api import local, run, prefix  # type: ignore
-from fabric.operations import _stdoutString  # type: ignore
+from utils.autolocal import AutoLocalConnection
+
 from tempfile import TemporaryDirectory
 from os.path import join as pjoin
 
@@ -453,7 +453,7 @@ class RuntimeHWConfig:
 
     def handle_failure(
         self,
-        buildresult: _stdoutString,
+        buildresult: Any,
         what: str,
         dir: Path | str,
         cmd: str,
@@ -504,11 +504,16 @@ class RuntimeHWConfig:
                 if uri == self.bitstream_tar and uri is not None:
                     # unpack destination value
                     temp_dir = f"{dir}/{URIContainer.hashed_name(uri)}-dir"
-                    local(f"mkdir -p {temp_dir}")
-                    local(f"tar xvf {destination} -C {temp_dir}")
+                    AutoLocalConnection.local_standalone(f"mkdir -p {temp_dir}")
+                    AutoLocalConnection.local_standalone(
+                        f"tar xvf {destination} -C {temp_dir}"
+                    )
 
                     # read string from metadata
-                    cap = local(f"cat {temp_dir}/*/metadata", capture=True)
+                    cap_result = AutoLocalConnection.local_standalone(
+                        f"cat {temp_dir}/*/metadata"
+                    )
+                    cap = cap_result.stdout
                     metadata = firesim_description_to_tags(cap)
 
                     self.set_platform(
@@ -539,7 +544,7 @@ class RuntimeHWConfig:
             logging.warning(f"FPGA index {target_split_fpga_idx} is not a number")
             return self.get_partition_fpga_cnt() - 1
 
-    def build_sim_driver(self) -> None:
+    def build_sim_driver(self, conn: AutoLocalConnection) -> None:
         """Build driver for running simulation"""
         if self.driver_built:
             # we already built the driver at some point
@@ -557,11 +562,17 @@ class RuntimeHWConfig:
         )
 
         deploy_dir = get_deploy_dir()
-        with InfoStreamLogger("stdout"), prefix(f"cd {deploy_dir}/.."), prefix(
+        with InfoStreamLogger("stdout"), conn.prefix(
+            f"cd {deploy_dir}/.."
+        ), conn.prefix(
             create_export_string({"RISCV", "PATH", "LD_LIBRARY_PATH"})
-        ), prefix("source sourceme-manager.sh --skip-ssh-setup"), prefix("cd sim/"):
+        ), conn.prefix(
+            "source sourceme-manager.sh --skip-ssh-setup"
+        ), conn.prefix(
+            "cd sim/"
+        ):
             driverbuildcommand = f"make PLATFORM={self.get_platform()} TARGET_PROJECT={target_project} {extra_target_project_make_args(target_project, target_project_makefrag, deploy_dir)} DESIGN={design} TARGET_CONFIG={target_config} PLATFORM_CONFIG={platform_config} {self.get_driver_build_target()}"
-            buildresult = run(driverbuildcommand)
+            buildresult = conn.run(driverbuildcommand)
             self.handle_failure(
                 buildresult, "driver build", "firesim/sim", driverbuildcommand
             )
@@ -569,9 +580,7 @@ class RuntimeHWConfig:
         self.driver_built = True
 
     def build_sim_tarball(
-        self,
-        paths: List[Tuple[str, str]],
-        tarball_name: str,
+        self, conn: AutoLocalConnection, paths: List[Tuple[str, str]], tarball_name: str
     ) -> None:
         """Take the simulation driver and tar it. build_sim_driver()
         must run before this function.  Rsync is used in a mode where it's copying
@@ -587,7 +596,7 @@ class RuntimeHWConfig:
         # After this scope block exists, the entire folder is deleted
         with TemporaryDirectory() as builddir:
 
-            with InfoStreamLogger("stdout"), prefix(f"cd {get_deploy_dir()}"):
+            with InfoStreamLogger("stdout"), conn.prefix(f"cd {get_deploy_dir()}"):
                 for local_path, remote_path in paths:
                     # The `rsync_project()` function does not allow
                     # copying between two local directories.
@@ -597,16 +606,16 @@ class RuntimeHWConfig:
                     local_remote_dir = pjoin(builddir, remote_path)
                     cmd = f"rsync {options} {local_dir} {local_remote_dir}"
 
-                    results = run(cmd)
+                    results = conn.run(cmd)
                     self.handle_failure(results, "local rsync", get_deploy_dir(), cmd)
 
             # This must be taken outside of a cd context
             cmd = f"mkdir -p {self.local_quintuplet_path()}"
-            results = run(cmd)
+            results = AutoLocalConnection.local_standalone(cmd)
             self.handle_failure(results, "local mkdir", builddir, cmd)
             absolute_tarball_path = self.local_quintuplet_path() / tarball_name
 
-            with InfoStreamLogger("stdout"), prefix(f"cd {builddir}"):
+            with InfoStreamLogger("stdout"), conn.prefix(f"cd {builddir}"):
                 findcmd = 'find . -mindepth 1 -maxdepth 1 -printf "%P\n"'
                 taroptions = "-czvf"
 
@@ -616,7 +625,7 @@ class RuntimeHWConfig:
                 #   * avoid capturing the parent folder (..) with globs looking for hidden files
                 cmd = f"{findcmd} | xargs tar {taroptions} {absolute_tarball_path}"
 
-                results = run(cmd)
+                results = conn.run(cmd)
                 self.handle_failure(results, "tarball", builddir, cmd)
 
             self.tarball_built = True
