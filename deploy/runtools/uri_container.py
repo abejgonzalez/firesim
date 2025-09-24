@@ -12,7 +12,7 @@ from utils.io import downloadURI
 from typing import Optional, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .runtime_hw_config import RuntimeHWConfig
+    from runtools.runtime_hw_config import RuntimeHWConfig
 
 
 # from  https://github.com/pandas-dev/pandas/blob/96b036cbcf7db5d3ba875aac28c4f6a678214bfb/pandas/io/common.py#L73

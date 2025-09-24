@@ -228,7 +228,7 @@ def aws_resource_names() -> Dict[str, Any]:
 
     resptags = get_localhost_instance_tags()
     if resptags:
-        in_tutorial_mode = "firesim-tutorial-username" in resptags.keys()
+        in_tutorial_mode = "firesim-tutorial-username" in list(resptags.keys())
         if not in_tutorial_mode:
             return base_dict
 
@@ -566,15 +566,11 @@ def launch_instances(
 
     if len(instances):
         logging.info(
-            "Already have {} of {} {} instances.".format(
-                len(instances), count, instancetype
-            )
+            f"Already have {len(instances)} of {count} {instancetype} instances."
         )
         if len(instances) < count:
             logging.info(
-                "Launching remaining {} {} instances".format(
-                    count - len(instances), instancetype
-                )
+                f"Launching remaining {count - len(instances)} {instancetype} instances"
             )
 
     first_subnet_wraparound = None
@@ -612,7 +608,9 @@ def launch_instances(
                     else [
                         {
                             "ResourceType": "instance",
-                            "Tags": [{"Key": k, "Value": v} for k, v in tags.items()],
+                            "Tags": [
+                                {"Key": k, "Value": v} for k, v in list(tags.items())
+                            ],
                         },
                     ]
                 ),
@@ -645,9 +643,7 @@ def launch_instances(
 
                 time_elapsed = datetime.now() - first_subnet_wraparound
                 logging.info(
-                    "have been trying for {} using timeout of {}".format(
-                        time_elapsed, timeout
-                    )
+                    f"have been trying for {time_elapsed} using timeout of {timeout}"
                 )
                 logging.info(
                     """only {} of {} {} instances have been launched""".format(
@@ -785,7 +781,7 @@ def get_instances_by_tag_type(
                 v,
             ],
         }
-        for k, v in tags.items()
+        for k, v in list(tags.items())
     ]
     instances = res.instances.filter(Filters=filters)  # type: ignore
     return list(instances)
@@ -807,7 +803,7 @@ def instances_sorted_by_avail_ip(
     """This returns a list of instance objects, first sorted by their private ip,
     then sorted by availability zone."""
     ips = get_private_ips_for_instances(instances)
-    ips_to_instances = zip(ips, instances)
+    ips_to_instances = list(zip(ips, instances))
     insts = sorted(ips_to_instances, key=lambda x: x[0])
     ip_sorted_insts = [x[1] for x in insts]
     return sorted(ip_sorted_insts, key=lambda x: x.placement["AvailabilityZone"])
@@ -819,7 +815,7 @@ def instance_privateip_lookup_table(
     """Given a list of instances, construct a lookup table that goes from
     privateip -> instance obj"""
     ips = get_private_ips_for_instances(instances)
-    ips_to_instances = zip(ips, instances)
+    ips_to_instances = list(zip(ips, instances))
     return {ip: instance for (ip, instance) in ips_to_instances}
 
 
@@ -1077,14 +1073,14 @@ def main(args: List[str]) -> int:
             use_manager_security_group=parsed_args.use_manager_security_group,
         )
         instids = get_instance_ids_for_instances(insts)
-        print("Instance IDs: {}".format(instids))
+        print(f"Instance IDs: {instids}")
         wait_on_instance_launches(insts)
-        print("Launched instance IPs: {}".format(get_private_ips_for_instances(insts)))
+        print(f"Launched instance IPs: {get_private_ips_for_instances(insts)}")
     else:  # "terminate"
         insts = get_instances_with_filter(parsed_args.filters)
         instids = [inst.instance_id for inst in insts]
         terminate_instances(instids, False)
-        print("Terminated instance IDs: {}".format(instids))
+        print(f"Terminated instance IDs: {instids}")
     return 0
 
 

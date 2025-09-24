@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from enum import Enum, auto
 import sys
 from absl import logging
@@ -40,7 +41,7 @@ class BuildStrategy(Enum):
         try:
             return BuildStrategy[input]
         except KeyError:
-            all_names = [name for name, _ in BuildStrategy.__members__.items()]
+            all_names = [name for name, _ in list(BuildStrategy.__members__.items())]
             raise InvalidBuildConfigSetting(
                 f"Invalid buildstrategy name '{input}'. \n Valid options: {all_names}"
             )
@@ -115,15 +116,14 @@ class BuildConfig:
         self.DESIGN = recipe_config_dict["DESIGN"]
         self.TARGET_CONFIG = recipe_config_dict["TARGET_CONFIG"]
 
-        if (
-            "deploy_triplet" in recipe_config_dict.keys()
-            and "deploy_quintuplet" in recipe_config_dict.keys()
-        ):
+        if "deploy_triplet" in list(
+            recipe_config_dict.keys()
+        ) and "deploy_quintuplet" in list(recipe_config_dict.keys()):
             logging.error(
                 "Cannot have both 'deploy_quintuplet' and 'deploy_triplet' in build config. Define only 'deploy_quintuplet'."
             )
             sys.exit(1)
-        elif "deploy_triplet" in recipe_config_dict.keys():
+        elif "deploy_triplet" in list(recipe_config_dict.keys()):
             logging.warning(
                 "Please rename your 'deploy_triplet' key in your build config to 'deploy_quintuplet'. Support for 'deploy_triplet' will be removed in the future."
             )

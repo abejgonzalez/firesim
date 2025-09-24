@@ -211,7 +211,7 @@ class RunFarm(metaclass=abc.ABCMeta):
         """Take a dict, convert to list of pairs, flip key and value,
         remove all keys equal to zero, then sort on the new key."""
         out_list = [(y, x) for x, y in list(input_dict.items())]
-        out_list = list(filter(lambda x: x[0] != 0, out_list))
+        out_list = list([x for x in out_list if x[0] != 0])
         return sorted(out_list, key=lambda x: x[0])
 
     def init_postprocess(self) -> None:
@@ -264,7 +264,7 @@ class RunFarm(metaclass=abc.ABCMeta):
         host switch simulations.
         """
         for sim_host_handle, switch_ok in sorted(
-            self.SIM_HOST_HANDLE_TO_SWITCH_ONLY_OK.items(), key=lambda x: x[0]
+            list(self.SIM_HOST_HANDLE_TO_SWITCH_ONLY_OK.items()), key=lambda x: x[0]
         ):
             if not switch_ok:
                 # cannot use this handle for switch-only mapping

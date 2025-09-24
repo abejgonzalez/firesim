@@ -47,7 +47,7 @@ class ExternallyProvisioned(RunFarm):
 
         runhost_specs = dict()
         for specinfo in self.args["run_farm_host_specs"]:
-            specinfo_value = next(iter(specinfo.items()))
+            specinfo_value = next(iter(list(specinfo.items())))
             runhost_specs[specinfo_value[0]] = specinfo_value[1]
 
         runhosts_list = self.args["run_farm_hosts_to_use"]
@@ -59,7 +59,7 @@ class ExternallyProvisioned(RunFarm):
             if not isinstance(runhost, dict):
                 raise Exception(f"Invalid runhost to spec mapping for {runhost}.")
 
-            items = runhost.items()
+            items = list(runhost.items())
 
             assert (
                 len(items) == 1
@@ -67,7 +67,7 @@ class ExternallyProvisioned(RunFarm):
 
             ip_addr, host_spec_name = next(iter(items))
 
-            if host_spec_name not in runhost_specs.keys():
+            if host_spec_name not in list(runhost_specs.keys()):
                 raise Exception(f"Unknown runhost spec of {host_spec_name}")
 
             host_spec = runhost_specs[host_spec_name]

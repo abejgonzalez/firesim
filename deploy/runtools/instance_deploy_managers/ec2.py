@@ -30,7 +30,7 @@ class EC2InstanceDeployManager(InstanceDeployManager):
         """This will let you write whatever is passed as message into the kernel
         log of the remote machine.  Useful for figuring what the manager is doing
         w.r.t output from kernel stuff on the remote node."""
-        commd = """echo '{}' | sudo tee /dev/kmsg""".format(message)
+        commd = f"""echo '{message}' | sudo tee /dev/kmsg"""
         self.parent_node.connection.run(commd, shell=True)
 
     def get_and_install_aws_fpga_sdk(self) -> None:
@@ -113,22 +113,20 @@ class EC2InstanceDeployManager(InstanceDeployManager):
             conn = self.parent_node.connection
             # we always clear ALL fpga slots
             for slotno in range(self.parent_node.MAX_SIM_SLOTS_ALLOWED):
-                self.instance_logger("""Clearing FPGA Slot {}.""".format(slotno))
-                self.remote_kmsg("""about_to_clear_fpga{}""".format(slotno))
-                conn.run("""sudo fpga-clear-local-image -S {} -A""".format(slotno))
-                self.remote_kmsg("""done_clearing_fpga{}""".format(slotno))
+                self.instance_logger(f"""Clearing FPGA Slot {slotno}.""")
+                self.remote_kmsg(f"""about_to_clear_fpga{slotno}""")
+                conn.run(f"""sudo fpga-clear-local-image -S {slotno} -A""")
+                self.remote_kmsg(f"""done_clearing_fpga{slotno}""")
 
             for slotno in range(self.parent_node.MAX_SIM_SLOTS_ALLOWED):
-                self.instance_logger(
-                    """Checking for Cleared FPGA Slot {}.""".format(slotno)
-                )
-                self.remote_kmsg("""about_to_check_clear_fpga{}""".format(slotno))
+                self.instance_logger(f"""Checking for Cleared FPGA Slot {slotno}.""")
+                self.remote_kmsg(f"""about_to_check_clear_fpga{slotno}""")
                 conn.run(
                     """until sudo fpga-describe-local-image -S {} -R -H | grep -q "cleared"; do  sleep 1;  done""".format(
                         slotno
                     )
                 )
-                self.remote_kmsg("""done_checking_clear_fpga{}""".format(slotno))
+                self.remote_kmsg(f"""done_checking_clear_fpga{slotno}""")
 
     def flash_fpgas(self) -> None:
         if self.instance_assigned_simulations():
@@ -138,11 +136,9 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                 agfi = firesimservernode.get_agfi()
                 dummyagfi = agfi
                 self.instance_logger(
-                    """Flashing FPGA Slot: {} with agfi: {}.""".format(slotno, agfi)
+                    f"""Flashing FPGA Slot: {slotno} with agfi: {agfi}."""
                 )
-                conn.run(
-                    """sudo fpga-load-local-image -S {} -I {} -A""".format(slotno, agfi)
-                )
+                conn.run(f"""sudo fpga-load-local-image -S {slotno} -I {agfi} -A""")
 
             # We only do this because XDMA hangs if some of the FPGAs on the instance
             # are left in the cleared state. So, if you're only using some of the
@@ -154,21 +150,15 @@ class EC2InstanceDeployManager(InstanceDeployManager):
                 len(self.parent_node.sim_slots), self.parent_node.MAX_SIM_SLOTS_ALLOWED
             ):
                 self.instance_logger(
-                    """Flashing FPGA Slot: {} with dummy agfi: {}.""".format(
-                        slotno, dummyagfi
-                    )
+                    f"""Flashing FPGA Slot: {slotno} with dummy agfi: {dummyagfi}."""
                 )
                 conn.run(
-                    """sudo fpga-load-local-image -S {} -I {} -A""".format(
-                        slotno, dummyagfi
-                    )
+                    f"""sudo fpga-load-local-image -S {slotno} -I {dummyagfi} -A"""
                 )
 
             for slotno, firesimservernode in enumerate(self.parent_node.sim_slots):
                 self.instance_logger(
-                    """Checking for Flashed FPGA Slot: {} with agfi: {}.""".format(
-                        slotno, agfi
-                    )
+                    f"""Checking for Flashed FPGA Slot: {slotno} with agfi: {agfi}."""
                 )
                 conn.run(
                     """until sudo fpga-describe-local-image -S {} -R -H | grep -q "loaded"; do  sleep 1;  done""".format(

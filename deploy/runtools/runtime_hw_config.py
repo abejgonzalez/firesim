@@ -104,15 +104,14 @@ class RuntimeHWConfig:
                 URIContainer("bitstream_tar", self.get_bitstream_tar_filename())
             )
 
-        if (
-            "deploy_triplet_override" in hwconfig_dict.keys()
-            and "deploy_quintuplet_override" in hwconfig_dict.keys()
-        ):
+        if "deploy_triplet_override" in list(
+            hwconfig_dict.keys()
+        ) and "deploy_quintuplet_override" in list(hwconfig_dict.keys()):
             logging.error(
                 "Cannot have both 'deploy_quintuplet_override' and 'deploy_triplet_override' in hwdb entry. Define only 'deploy_quintuplet_override'."
             )
             sys.exit(1)
-        elif "deploy_triplet_override" in hwconfig_dict.keys():
+        elif "deploy_triplet_override" in list(hwconfig_dict.keys()):
             logging.warning(
                 "Please rename your 'deploy_triplet_override' key in your hwdb entry to 'deploy_quintuplet_override'. Support for 'deploy_triplet_override' will be removed in the future."
             )
@@ -333,7 +332,7 @@ class RuntimeHWConfig:
             args = []
             for index, arg in enumerate(valuesarr):
                 if arg is not None:
-                    args.append('{}{}="{}"'.format(plusarg, index, arg))
+                    args.append(f'{plusarg}{index}="{arg}"')
             return args
 
         def array_to_lognames(
@@ -368,7 +367,7 @@ class RuntimeHWConfig:
 
         need_sudo = "sudo" if is_on_aws() else ""
 
-        screen_name = "fsim{}".format(slotid)
+        screen_name = f"fsim{slotid}"
 
         # TODO: supernode support (tracefile, trace-select.. etc)
         permissive_driver_args = []
@@ -631,11 +630,9 @@ class RuntimeHWConfig:
             self.tarball_built = True
 
     def __str__(self) -> str:
-        return """RuntimeHWConfig: {}\nDeployQuintuplet: {}\nDeployMakefrag: {}\nAGFI: {}\nBitstream tar: {}\nCustomRuntimeConf: {}""".format(
-            self.name,
-            self.deploy_quintuplet,
-            self.deploy_makefrag,
-            self.agfi,
-            self.bitstream_tar,
-            str(self.customruntimeconfig),
-        )
+        return f"""RuntimeHWConfig: {self.name}
+DeployQuintuplet: {self.deploy_quintuplet}
+DeployMakefrag: {self.deploy_makefrag}
+AGFI: {self.agfi}
+Bitstream tar: {self.bitstream_tar}
+CustomRuntimeConf: {self.customruntimeconfig!s}"""

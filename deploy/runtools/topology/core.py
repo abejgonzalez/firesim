@@ -14,7 +14,7 @@ from runtools.topology.elements import (
 from typing import List, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .elements import FireSimNode
+    from runtools.topology.elements import FireSimNode
 
 
 class FireSimTopology(UserTopologies):
@@ -48,9 +48,7 @@ class FireSimTopology(UserTopologies):
                     stack.pop(0)
             else:
                 visitedonce.add(nextup)
-                stack = (
-                    list(map(lambda x: x.get_downlink_side(), nextup.downlinks)) + stack
-                )
+                stack = list([x.get_downlink_side() for x in nextup.downlinks]) + stack
         return retlist
 
     def get_dfs_order_switches(self) -> List[FireSimSwitchNode]:

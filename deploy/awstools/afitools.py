@@ -53,7 +53,7 @@ def copy_afi_to_all_regions(afi_id, starting_region=None):
     starting_region = (
         starting_region if starting_region is not None else get_current_region()
     )
-    logging.info("""Copy starting region is: {}""".format(starting_region))
+    logging.info(f"""Copy starting region is: {starting_region}""")
 
     # list of regions to make the agfi available in
     # (make a copy)
@@ -62,8 +62,8 @@ def copy_afi_to_all_regions(afi_id, starting_region=None):
     # remove the starting region, otherwise aws will create duplicate afis
     copy_to_regions.remove(starting_region)
 
-    logging.info("""Regions to copy to: {}""".format(copy_to_regions))
-    logging.info("""Copying AFI: {}""".format(afi_id))
+    logging.info(f"""Regions to copy to: {copy_to_regions}""")
+    logging.info(f"""Copying AFI: {afi_id}""")
 
     for region in copy_to_regions:
         client = boto3.client("ec2", region_name=region)
@@ -98,7 +98,7 @@ def share_afi_with_users(afi_id, region, useridlist):
 
 def get_afi_sharing_ids_from_conf(conf):
     usersdict = conf.ini["agfisharing"]
-    return usersdict.values()
+    return list(usersdict.values())
 
 
 def share_agfi_in_all_regions(agfi_id, useridlist):

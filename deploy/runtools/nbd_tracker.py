@@ -15,7 +15,7 @@ class NBDTracker:
     allocated_dict: Dict[str, str]
 
     def __init__(self) -> None:
-        self.unallocd = ["""/dev/nbd{}""".format(x) for x in range(self.NBDS_MAX)]
+        self.unallocd = [f"""/dev/nbd{x}""" for x in range(self.NBDS_MAX)]
 
         # this is a mapping from .qcow2 image name to nbd device.
         self.allocated_dict = {}
@@ -27,7 +27,7 @@ class NBDTracker:
         This will allocate an nbd for an image if one does not already exist.
 
         THIS DOES NOT CALL qemu-nbd to actually connect the image to the device"""
-        if imagename not in self.allocated_dict.keys():
+        if imagename not in list(self.allocated_dict.keys()):
             # otherwise, allocate it
             assert len(self.unallocd) >= 1, "No NBDs left to allocate on this instance."
             self.allocated_dict[imagename] = self.unallocd.pop(0)

@@ -35,5 +35,5 @@ class RuntimeBuildRecipes(RuntimeHWDB):
                 metasimulation_only_plusargs,
                 metasimulation_only_vcs_plusargs,
             )
-            for s, v in recipes_dict.items()
+            for s, v in list(recipes_dict.items())
         }

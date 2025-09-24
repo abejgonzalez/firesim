@@ -40,7 +40,7 @@ class ExternallyProvisioned(BuildFarm):
             if type(build_farm_host) is dict:
                 # add element { ip-addr: { arg1: val1, arg2: val2, ... } }
 
-                items = build_farm_host.items()
+                items = list(build_farm_host.items())
 
                 assert (
                     len(items) == 1

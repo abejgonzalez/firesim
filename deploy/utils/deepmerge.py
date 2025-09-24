@@ -9,7 +9,7 @@ from copy import deepcopy
 def deep_merge(a: dict, b: dict) -> dict:
     """Merge two dicts and return a singular dict"""
     result = deepcopy(a)
-    for bk, bv in b.items():
+    for bk, bv in list(b.items()):
         av = result.get(bk)
         if isinstance(av, dict) and isinstance(bv, dict):
             result[bk] = deep_merge(av, bv)

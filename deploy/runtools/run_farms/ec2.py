@@ -97,11 +97,11 @@ class AWSEC2F1(RunFarm):
 
         runhost_specs = dict()
         for specinfo in self.args["run_farm_host_specs"]:
-            specinfo_value = next(iter(specinfo.items()))
+            specinfo_value = next(iter(list(specinfo.items())))
             runhost_specs[specinfo_value[0]] = specinfo_value[1]
 
         # populate mapping helpers based on runhost_specs:
-        for runhost_spec_name, runhost_spec in runhost_specs.items():
+        for runhost_spec_name, runhost_spec in list(runhost_specs.items()):
             self.SIM_HOST_HANDLE_TO_MAX_FPGA_SLOTS[runhost_spec_name] = runhost_spec[
                 "num_fpgas"
             ]
@@ -121,14 +121,14 @@ class AWSEC2F1(RunFarm):
             if not isinstance(runhost, dict):
                 raise Exception(f"Invalid runhost count definition for {runhost}.")
 
-            items = runhost.items()
+            items = list(runhost.items())
             assert (
                 len(items) == 1
             ), f"dict type 'runhost' items map a single EC2 instance name to a number. Not {pprint.pformat(runhost)}"
 
             inst_handle, num_insts = next(iter(items))
 
-            if inst_handle not in runhost_specs.keys():
+            if inst_handle not in list(runhost_specs.keys()):
                 raise Exception(f"Unknown runhost handle of {runhost}")
 
             num_sim_slots = 0
@@ -166,7 +166,7 @@ class AWSEC2F1(RunFarm):
     def bind_mock_instances_to_objects(self) -> None:
         """Only used for testing. Bind mock Boto3 instances to objects."""
         for inst_handle, inst_list in sorted(
-            self.run_farm_hosts_dict.items(), key=lambda x: x[0]
+            list(self.run_farm_hosts_dict.items()), key=lambda x: x[0]
         ):
             for idx, run_farm_host_tup in enumerate(inst_list):
                 boto_obj = MockBoto3Instance()

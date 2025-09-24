@@ -93,7 +93,7 @@ class BuildConfigFile:
         # aws specific options
         self.agfistoshare = global_build_config_file["agfis_to_share"]
         swa_dict = global_build_config_file["share_with_accounts"]
-        self.acctids_to_sharewith = swa_dict.values() if swa_dict else []
+        self.acctids_to_sharewith = list(swa_dict.values()) if swa_dict else []
 
         # this is a list of actual builds to run
         builds_to_run_list = global_build_config_file["builds_to_run"]
@@ -107,7 +107,7 @@ class BuildConfigFile:
         self.build_config_recipes_file_path = FLAGS.buildrecipesconfigfile
 
         build_recipes = dict()
-        for section_name, section_dict in build_recipes_config_file.items():
+        for section_name, section_dict in list(build_recipes_config_file.items()):
             if section_name in builds_to_run_list:
                 try:
                     build_recipes[section_name] = BuildConfig(
@@ -120,7 +120,7 @@ class BuildConfigFile:
 
         self.hwdb = RuntimeHWDB(FLAGS.hwdbconfigfile)
 
-        self.builds_list = list(map(lambda x: build_recipes[x], builds_to_run_list))
+        self.builds_list = list([build_recipes[x] for x in builds_to_run_list])
         self.build_ip_set = set()
 
         # retrieve the build host section

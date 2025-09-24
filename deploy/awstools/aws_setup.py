@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 
-from __future__ import annotations
-
 """ This script configures your AWS account to run FireSim. """
+
+from __future__ import annotations
 
 import boto3
 
@@ -21,7 +21,7 @@ def aws_setup():
             client.describe_availability_zones()["AvailabilityZones"],
         )
     )
-    av_zones_with_3octet = zip(range(len(avail_zones)), avail_zones)
+    av_zones_with_3octet = list(zip(list(range(len(avail_zones))), avail_zones))
 
     print("Creating VPC for FireSim...")
     vpc = ec2.create_vpc(CidrBlock="192.168.0.0/16")

@@ -165,32 +165,26 @@ class AbstractPipeToPipeConfig:
         numpipes = len(self.server_boundary_widths)
         assert numpipes == 2, "Currently a pipe connects two cut boundaries"
 
-        retstr = """
+        retstr = f"""
     #ifdef NUMPARTITIONSCONFIG
-    #define NUMPIPES {}
-        """.format(
-            numpipes
-        )
+    #define NUMPIPES {numpipes}
+        """
 
         retstr += """
     int TOHOST_DMATOKENS_PER_TRANSACTION[] = {
         """
         for p in self.server_boundary_widths[:-1]:
-            retstr += "{},{}".format(p.to_host(), " ")
-        retstr += """{}
-        }};""".format(
-            self.server_boundary_widths[-1].to_host()
-        )
+            retstr += f"{p.to_host()}, "
+        retstr += f"""{self.server_boundary_widths[-1].to_host()}
+        }};"""
 
         retstr += """
     int FROMHOST_DMATOKENS_PER_TRANSACTION[] = {
         """
         for p in self.server_boundary_widths[:-1]:
-            retstr += "{},{}".format(p.from_host(), " ")
-        retstr += """{}
-        }};""".format(
-            self.server_boundary_widths[-1].from_host()
-        )
+            retstr += f"{p.from_host()}, "
+        retstr += f"""{self.server_boundary_widths[-1].from_host()}
+        }};"""
 
         retstr += """
     int DESTINATION_PIPE_IDX[] = {1, 0};
@@ -217,13 +211,11 @@ class AbstractPipeToPipeConfig:
                 + ");\n"
             )
 
-        retstr = """
+        retstr = f"""
     #ifdef PIPESETUPCONFIG
-    {}
+    {initstring}
     #endif
-    """.format(
-            initstring
-        )
+    """
         return retstr
 
     def pipe_binary_name(self) -> str:
@@ -282,7 +274,7 @@ class AbstractPipeToPipeConfig:
 
     def kill_pipe_simulation_command(self) -> str:
         """Return the command to kill the pipe."""
-        return """pkill -f -SIGKILL {}""".format(self.pipe_binary_name())
+        return f"""pkill -f -SIGKILL {self.pipe_binary_name()}"""
 
     def pipe_build_local_dir(self) -> str:
         """get local build dir of the pipe."""

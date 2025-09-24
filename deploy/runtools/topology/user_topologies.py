@@ -22,7 +22,7 @@ from runtools.simulation_configs.partition import (
 from typing import Optional, Union, Callable, Sequence, TYPE_CHECKING, List, Any, Dict
 
 if TYPE_CHECKING:
-    from .core_with_passes import FireSimTopologyWithPasses
+    from runtools.topology.core_with_passes import FireSimTopologyWithPasses
 
 
 class UserTopologies:
@@ -116,7 +116,7 @@ class UserTopologies:
         for switchno in range(len(coreswitches)):
             core = coreswitches[switchno]
             base = 0 if switchno < 2 else 1
-            dls = list(map(lambda x: aggrswitches[x], range(base, 8, 2)))
+            dls = list([aggrswitches[x] for x in range(base, 8, 2)])
             core.add_downlinks(dls)
         for switchbaseno in range(0, len(aggrswitches), 2):
             switchno = switchbaseno + 0
@@ -591,7 +591,7 @@ class UserTopologies:
 
         # Create partition nodes
         pidx_to_partition_node: Dict[int, PartitionNode] = dict()
-        for pidx, hwdb in hwdb_entries.items():
+        for pidx, hwdb in list(hwdb_entries.items()):
             node = PartitionNode(hwdb, pidx)
             pidx_to_partition_node[pidx] = node
 
@@ -604,7 +604,7 @@ class UserTopologies:
 
         # Create PartitionConfigs and FireSimServerNode
         servers: Dict[int, FireSimServerNode] = dict()
-        for pidx, node in pidx_to_partition_node.items():
+        for pidx, node in list(pidx_to_partition_node.items()):
             partition_cfg = PartitionConfig(node, pidx_to_slotid, mode)
             servers[pidx_to_slotid[node.pidx]] = FireSimServerNode(
                 partition_cfg.get_hwdb(), partition_config=partition_cfg

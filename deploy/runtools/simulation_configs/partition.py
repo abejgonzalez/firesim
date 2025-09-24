@@ -83,7 +83,7 @@ class PartitionConfig:
         mode: PartitionMode = PartitionMode.FAST_MODE,
     ) -> None:
         self.node = node
-        self.fpga_cnt = max(len(pidx_to_slotid.keys()), 1)
+        self.fpga_cnt = max(len(list(pidx_to_slotid.keys())), 1)
         self.pidx_to_slotid = pidx_to_slotid
         self.pcim_slot_offset = list()
         self.mode = mode

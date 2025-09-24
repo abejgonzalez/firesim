@@ -118,6 +118,7 @@ dependencies:
     - s3fs==0.4.2
     - aiohttp
     - autoflake
+    - flynt
     - pip
     - pip:
         - sure

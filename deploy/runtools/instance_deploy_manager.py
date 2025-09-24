@@ -77,9 +77,9 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
     def instance_logger(self, logstr: str, debug: bool = False) -> None:
         """Log with this host's info as prefix."""
         if debug:
-            logging.debug("""[{}] """.format(self.parent_node.get_host()) + logstr)
+            logging.debug(f"""[{self.parent_node.get_host()}] """ + logstr)
         else:
-            logging.info("""[{}] """.format(self.parent_node.get_host()) + logstr)
+            logging.info(f"""[{self.parent_node.get_host()}] """ + logstr)
 
     def sim_node_qcow(self) -> None:
         """If NBD is available and qcow2 support is required, install qemu-img
@@ -129,9 +129,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
             # build up one large command with all the disconnects
             fullcmd = []
             for nbd_index in range(self.nbd_tracker.NBDS_MAX):
-                fullcmd.append(
-                    """sudo qemu-nbd -d /dev/nbd{nbdno}""".format(nbdno=nbd_index)
-                )
+                fullcmd.append(f"""sudo qemu-nbd -d /dev/nbd{nbd_index}""")
 
             run_only_aws(self.parent_node.connection, "; ".join(fullcmd), warn=True)
 
@@ -207,10 +205,8 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
                 )
             )
             remote_home_dir = self.parent_node.get_sim_dir()
-            remote_switch_dir = """{}/switch_slot_{}/""".format(
-                remote_home_dir, switchslot
-            )
-            conn.run("""mkdir -p {}""".format(remote_switch_dir))
+            remote_switch_dir = f"""{remote_home_dir}/switch_slot_{switchslot}/"""
+            conn.run(f"""mkdir -p {remote_switch_dir}""")
 
             assert switchslot < len(self.parent_node.switch_slots)
             switch = self.parent_node.switch_slots[switchslot]
@@ -227,12 +223,10 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         if self.instance_assigned_switches():
             conn = self.parent_node.connection
             self.instance_logger(
-                """Starting switch simulation for switch slot: {}.""".format(switchslot)
+                f"""Starting switch simulation for switch slot: {switchslot}."""
             )
             remote_home_dir = self.parent_node.get_sim_dir()
-            remote_switch_dir = """{}/switch_slot_{}/""".format(
-                remote_home_dir, switchslot
-            )
+            remote_switch_dir = f"""{remote_home_dir}/switch_slot_{switchslot}/"""
             assert switchslot < len(self.parent_node.switch_slots)
             switch = self.parent_node.switch_slots[switchslot]
             with conn.cd(remote_switch_dir):
@@ -243,13 +237,11 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         if self.instance_assigned_pipes():
             conn = self.parent_node.connection
             self.instance_logger(
-                """Copying pipe simulation infrastructure for pipe slot: {}.""".format(
-                    pipeslot
-                )
+                f"""Copying pipe simulation infrastructure for pipe slot: {pipeslot}."""
             )
             remote_home_dir = self.parent_node.get_sim_dir()
-            remote_pipe_dir = """{}/pipe_slot_{}/""".format(remote_home_dir, pipeslot)
-            conn.run("""mkdir -p {}""".format(remote_pipe_dir))
+            remote_pipe_dir = f"""{remote_home_dir}/pipe_slot_{pipeslot}/"""
+            conn.run(f"""mkdir -p {remote_pipe_dir}""")
 
             assert pipeslot < len(self.parent_node.pipe_slots)
             pipe = self.parent_node.pipe_slots[pipeslot]
@@ -265,10 +257,10 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         if self.instance_assigned_pipes():
             conn = self.parent_node.connection
             self.instance_logger(
-                """Starting pipe simulation for pipe slot: {}.""".format(pipeslot)
+                f"""Starting pipe simulation for pipe slot: {pipeslot}."""
             )
             remote_home_dir = self.parent_node.get_sim_dir()
-            remote_pipe_dir = """{}/pipe_slot_{}/""".format(remote_home_dir, pipeslot)
+            remote_pipe_dir = f"""{remote_home_dir}/pipe_slot_{pipeslot}/"""
             assert pipeslot < len(self.parent_node.pipe_slots)
             pipe = self.parent_node.pipe_slots[pipeslot]
             with conn.cd(remote_pipe_dir):
@@ -307,7 +299,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         if self.instance_assigned_switches():
             conn = self.parent_node.connection
             self.instance_logger(
-                """Killing switch simulation for switchslot: {}.""".format(switchslot)
+                f"""Killing switch simulation for switchslot: {switchslot}."""
             )
             assert switchslot < len(self.parent_node.switch_slots)
             switch = self.parent_node.switch_slots[switchslot]
@@ -318,7 +310,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
         if self.instance_assigned_pipes():
             conn = self.parent_node.connection
             self.instance_logger(
-                """Killing pipe simulation for pipeslot: {}.""".format(pipeslot)
+                f"""Killing pipe simulation for pipeslot: {pipeslot}."""
             )
             assert pipeslot < len(self.parent_node.pipe_slots)
             pipe = self.parent_node.pipe_slots[pipeslot]
@@ -495,7 +487,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
                 }
                 for switchsim in self.parent_node.switch_slots:
                     swname = switchsim.switch_builder.switch_binary_name()
-                    if swname not in switchescompleteddict.keys():
+                    if swname not in list(switchescompleteddict.keys()):
                         switchescompleteddict[swname] = True
 
                 pipescompleteddict = {
@@ -503,7 +495,7 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
                 }
                 for pipesim in self.parent_node.pipe_slots:
                     pipename = pipesim.pipe_builder.pipe_binary_name()
-                    if pipename not in pipescompleteddict.keys():
+                    if pipename not in list(pipescompleteddict.keys()):
                         pipescompleteddict[pipename] = True
 
                 return {
@@ -558,13 +550,13 @@ class InstanceDeployManager(metaclass=abc.ABCMeta):
                 # fill in whether switches have terminated
                 for switchsim in self.parent_node.switch_slots:
                     sw_name = switchsim.switch_builder.switch_binary_name()
-                    if sw_name not in switchescompleteddict.keys():
+                    if sw_name not in list(switchescompleteddict.keys()):
                         switchescompleteddict[sw_name] = True
 
             if self.instance_assigned_pipes():
                 for pipesim in self.parent_node.pipe_slots:
                     pipename = pipesim.pipe_builder.pipe_binary_name()
-                    if pipename not in pipescompleteddict.keys():
+                    if pipename not in list(pipescompleteddict.keys()):
                         pipescompleteddict[pipename] = True
 
             # fill in whether sims have terminated

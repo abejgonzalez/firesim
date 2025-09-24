@@ -325,13 +325,11 @@ class FireSimServerNode(FireSimNode):
                 nbd_tracker.get_nbd_for_imagename(rootfsname)
 
     def diagramstr(self) -> str:
-        msg = """{}:{}\n----------\nMAC: {}\n{}\n{}""".format(
-            "FireSimServerNode",
-            str(self.server_id_internal),
-            str(self.mac_address),
-            str(self.job),
-            str(self.server_hardware_config),
-        )
+        msg = f"""FireSimServerNode:{self.server_id_internal!s}
+----------
+MAC: {self.mac_address!s}
+{self.job!s}
+{self.server_hardware_config!s}"""
         return msg
 
     def get_sim_start_command(self, slotno: int, extra_plusargs: Optional[str]) -> str:
@@ -414,7 +412,7 @@ class FireSimServerNode(FireSimNode):
         """
         jobinfo = self.get_job()
         job_monitoring_dir = self.get_job().parent_workload.job_monitoring_dir
-        job_monitoring_file = """{}/{}""".format(job_monitoring_dir, jobinfo.jobname)
+        job_monitoring_file = f"""{job_monitoring_dir}/{jobinfo.jobname}"""
         return job_monitoring_file
 
     def write_job_complete_file(self) -> None:
@@ -425,18 +423,13 @@ class FireSimServerNode(FireSimNode):
     def mkdir_and_prep_local_job_results_dir(self) -> None:
         """Mkdir local job results directory and write any pre-sim metadata."""
         job_dir = self.get_local_job_results_dir_path()
-        localcap = AutoLocalConnection.local_standalone(
-            """mkdir -p {}""".format(job_dir)
-        )
+        localcap = AutoLocalConnection.local_standalone(f"""mkdir -p {job_dir}""")
         logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
 
         # add hw config summary per job
         localcap = AutoLocalConnection.local_standalone(
-            """echo "{}" > {}/HW_CFG_SUMMARY""".format(
-                str(self.server_hardware_config),
-                job_dir,
-            ),
+            f"""echo "{self.server_hardware_config!s}" > {job_dir}/HW_CFG_SUMMARY""",
         )
         logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
@@ -958,11 +951,9 @@ class FireSimSwitchNode(FireSimNode):
 
         TODO: move this somewhere else, it's kinda in a weird place...
         """
-        job_dir = """{}/switch{}/""".format(job_results_dir, self.switch_id_internal)
+        job_dir = f"""{job_results_dir}/switch{self.switch_id_internal}/"""
 
-        localcap = AutoLocalConnection.local_standalone(
-            """mkdir -p {}""".format(job_dir)
-        )
+        localcap = AutoLocalConnection.local_standalone(f"""mkdir -p {job_dir}""")
         assert localcap is not None
         logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
@@ -1036,16 +1027,9 @@ class FireSimPipeNode(FireSimNode):
         """
         Copy back the pipe log for this pipe
         """
-        job_dir = """{}/pipe{}/""".format(job_results_dir, self.pipe_id_internal)
+        job_dir = f"""{job_results_dir}/pipe{self.pipe_id_internal}/"""
 
-<<<<<<< HEAD
-        localcap = AutoLocalConnection.local_standalone(
-            """mkdir -p {}""".format(job_dir)
-        )
-        assert localcap is not None
-=======
         localcap = AutoLocalConnection.local_standalone(f"""mkdir -p {job_dir}""")
->>>>>>> bf6c1dba7 (misc)
         logging.debug("[localhost] " + str(localcap.stdout))
         logging.debug("[localhost] " + str(localcap.stderr))
 

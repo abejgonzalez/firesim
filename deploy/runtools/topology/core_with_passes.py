@@ -66,7 +66,7 @@ def instance_liveness(conn: AutoLocalConnection) -> None:
         exit immediately.
     c) For unknown shells, print a warning and continue normally.
     """
-    absl.logging.info("""[{}] Checking if host instance is up...""".format(conn.host))
+    absl.logging.info(f"""[{conn.host}] Checking if host instance is up...""")
     conn.run("uname -a")
     collect = conn.run("echo $0")
 
@@ -429,7 +429,7 @@ class FireSimTopologyWithPasses:
         for switch in switches:
             inst = self.run_farm.allocate_sim_host(instance_handle)
             inst.add_switch(switch)
-            alldownlinknodes = map(lambda x: x.get_downlink_side(), switch.downlinks)
+            alldownlinknodes = [x.get_downlink_side() for x in switch.downlinks]
             if all([isinstance(x, FireSimServerNode) for x in alldownlinknodes]):
                 downlinknodes = cast(List[FireSimServerNode], alldownlinknodes)
                 for server in downlinknodes:
@@ -841,9 +841,7 @@ class FireSimTopologyWithPasses:
     ) -> Optional[int]:
         platform = hwcfg.get_platform()
         quintuplet = hwcfg.get_deployquintuplet_for_config()
-        absl.logging.info(
-            """neighbor platform: {} quintuplet: {}""".format(platform, quintuplet)
-        )
+        absl.logging.info(f"""neighbor platform: {platform} quintuplet: {quintuplet}""")
         driver_path = os.path.join("../sim/generated-src", platform, quintuplet)
         p2p_config_file = os.path.join(
             driver_path, "FireSim-generated.peer2peer.const.yaml"
@@ -857,7 +855,7 @@ class FireSimTopologyWithPasses:
             data = yaml.safe_load(f)
             absl.logging.info(f"p2p yaml data  {data}")
             if data is not None:
-                for bridge_name, bridge_info in data.items():
+                for bridge_name, bridge_info in list(data.items()):
                     cur_bridge_idx = int(bridge_name.split("_")[1])
                     if ("PCIMCUTBOUNDARYBRIDGE" in bridge_name) and (
                         cur_bridge_idx == bridge_idx
@@ -883,7 +881,7 @@ class FireSimTopologyWithPasses:
             pidx_to_slotid = server.get_partition_config().pidx_to_slotid
             partition_config = server.get_partition_config()
             edges = partition_config.get_edges()
-            for nbidx, nnode in edges.values():
+            for nbidx, nnode in list(edges.values()):
                 neighbor_hwdb = nnode.hwdb
                 neighbor_slotid = pidx_to_slotid[nnode.pidx]
                 absl.logging.info(
@@ -915,19 +913,19 @@ class FireSimTopologyWithPasses:
         ]
 
         absl.logging.info(
-            """Creating the directory: {}""".format(self.workload.job_results_dir)
+            f"""Creating the directory: {self.workload.job_results_dir}"""
         )
         localcap = AutoLocalConnection.local_standalone(
-            """mkdir -p {}""".format(self.workload.job_results_dir)
+            f"""mkdir -p {self.workload.job_results_dir}"""
         )
         absl.logging.debug("[localhost] " + str(localcap.stdout))
         absl.logging.debug("[localhost] " + str(localcap.stderr))
 
         absl.logging.debug(
-            """Creating the directory: {}""".format(self.workload.job_monitoring_dir)
+            f"""Creating the directory: {self.workload.job_monitoring_dir}"""
         )
         localcap = AutoLocalConnection.local_standalone(
-            """mkdir -p {}""".format(self.workload.job_monitoring_dir)
+            f"""mkdir -p {self.workload.job_monitoring_dir}"""
         )
         absl.logging.debug("[localhost] " + str(localcap.stdout))
         absl.logging.debug("[localhost] " + str(localcap.stderr))
@@ -968,17 +966,19 @@ class FireSimTopologyWithPasses:
 
             instancestate_map = dict()
             if terminateoncompletion:
-                for instip, instdata in instancestates.items():
+                for instip, instdata in list(instancestates.items()):
                     # if terminateoncompletion and all sims are terminated, the inst must have been terminated
                     instancestate_map[instip] = all(
-                        [x[1] for x in instdata["sims"].items()]
+                        [x[1] for x in list(instdata["sims"].items())]
                     )
             else:
-                instancestate_map = {inst: False for inst in instancestates.keys()}
+                instancestate_map = {
+                    inst: False for inst in list(instancestates.keys())
+                }
 
             switchstates = []
-            for instip, instdata in instancestates.items():
-                for switchname, switchcompleted in instdata["switches"].items():
+            for instip, instdata in list(instancestates.items()):
+                for switchname, switchcompleted in list(instdata["switches"].items()):
                     switchstates.append(
                         {
                             "hostip": instip,
@@ -988,8 +988,8 @@ class FireSimTopologyWithPasses:
                     )
 
             simstates = []
-            for instip, instdata in instancestates.items():
-                for simname, simcompleted in instdata["sims"].items():
+            for instip, instdata in list(instancestates.items()):
+                for simname, simcompleted in list(instdata["sims"].items()):
                     simstates.append(
                         {
                             "hostip": instip,
@@ -999,8 +999,8 @@ class FireSimTopologyWithPasses:
                     )
 
             pipestates = []
-            for instip, instdata in instancestates.items():
-                for pipename, pipecompleted in instdata["pipes"].items():
+            for instip, instdata in list(instancestates.items()):
+                for pipename, pipecompleted in list(instdata["pipes"].items()):
                     pipestates.append(
                         {
                             "hostip": instip,
@@ -1019,11 +1019,13 @@ class FireSimTopologyWithPasses:
             ]
 
             totalsims = len(simstates)
-            totalinsts = len(instancestate_map.keys())
+            totalinsts = len(list(instancestate_map.keys()))
             runningsims = len([x for x in simstates if x["running"]])
-            runninginsts = len([x for x in instancestate_map.items() if not x[1]])
+            runninginsts = len([x for x in list(instancestate_map.items()) if not x[1]])
 
-            longestinst = max([len(e) for e in instancestate_map.keys()], default=15)
+            longestinst = max(
+                [len(e) for e in list(instancestate_map.keys())], default=15
+            )
             longestswitch = max([len(e["hostip"]) for e in switchstates], default=15)
             longestpipe = max([len(e["hostip"]) for e in pipestates], default=15)
             longestsim = max([len(e["hostip"]) for e in simstates], default=15)
@@ -1031,15 +1033,12 @@ class FireSimTopologyWithPasses:
             # clear the screen
             absl.logging.info("\033[2J")
             absl.logging.info(
-                """FireSim Simulation Status @ {}""".format(
-                    str(datetime.datetime.utcnow())
-                )
+                f"""FireSim Simulation Status @ {datetime.datetime.utcnow()!s}"""
             )
             absl.logging.info("-" * 80)
             absl.logging.info(
-                """This workload's output is located in:\n{}""".format(
-                    self.workload.job_results_dir
-                )
+                f"""This workload's output is located in:
+{self.workload.job_results_dir}"""
             )
             file_handler = next(
                 (
@@ -1051,15 +1050,14 @@ class FireSimTopologyWithPasses:
             )
             assert file_handler is not None
             absl.logging.info(
-                """This run's log is located in:\n{}""".format(
-                    file_handler.baseFilename
-                )
+                f"""This run's log is located in:
+{file_handler.baseFilename}"""
             )
             absl.logging.info("This status will update every 10s.")
             absl.logging.info("-" * 80)
             absl.logging.info("Instances")
             absl.logging.info("-" * 80)
-            for instance in instancestate_map.keys():
+            for instance in list(instancestate_map.keys()):
                 absl.logging.info(
                     """Hostname/IP: {:>{}} | Terminated: {}""".format(
                         instance,
@@ -1107,14 +1105,10 @@ class FireSimTopologyWithPasses:
             absl.logging.info("Summary")
             absl.logging.info("-" * 80)
             absl.logging.info(
-                """{}/{} instances are still running.""".format(
-                    runninginsts, totalinsts
-                )
+                f"""{runninginsts}/{totalinsts} instances are still running."""
             )
             absl.logging.info(
-                """{}/{} simulations are still running.""".format(
-                    runningsims, totalsims
-                )
+                f"""{runningsims}/{totalsims} simulations are still running."""
             )
             absl.logging.info("-" * 80)
 
@@ -1176,10 +1170,10 @@ class FireSimTopologyWithPasses:
             loop_logger(instancestates, self.terminateoncompletion)
 
             jobs_complete_dict = {}
-            simstates = [x["sims"] for x in instancestates.values()]
+            simstates = [x["sims"] for x in list(instancestates.values())]
             for x in simstates:
                 jobs_complete_dict.update(x)
-            global_status = jobs_complete_dict.values()
+            global_status = list(jobs_complete_dict.values())
             absl.logging.debug(f"Jobs complete: {jobs_complete_dict}")
             absl.logging.debug(f"Global status: {global_status}")
 

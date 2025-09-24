@@ -28,7 +28,7 @@ class RuntimeHWDB:
 
         self.hwconf_dict = {
             s: RuntimeHWConfig(s, v, hardwaredbconfigfile)
-            for s, v in agfidb_dict.items()
+            for s, v in list(agfidb_dict.items())
         }
 
     def keyerror_message(self, name: str) -> str:

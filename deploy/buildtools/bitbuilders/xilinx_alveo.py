@@ -1,4 +1,4 @@
-from __future__ import with_statement, annotations
+from __future__ import annotations
 
 import yaml
 from absl import logging
@@ -67,7 +67,7 @@ class XilinxAlveoBitBuilder(BitBuilder):
         # extra_opts -L resolves symlinks
 
         conn.run(f"mkdir -p {dest_alveo_dir}")
-        conn.run("rm -rf {}/{}".format(dest_alveo_dir, fpga_build_postfix))
+        conn.run(f"rm -rf {dest_alveo_dir}/{fpga_build_postfix}")
         rsync(
             conn,
             source=local_alveo_dir,
@@ -296,7 +296,7 @@ class XilinxVCU118BitBuilder(XilinxAlveoBitBuilder):
         # extra_opts -L resolves symlinks
 
         conn.run(f"mkdir -p {dest_alveo_dir}")
-        conn.run("rm -rf {}/{}".format(dest_alveo_dir, fpga_build_postfix))
+        conn.run(f"rm -rf {dest_alveo_dir}/{fpga_build_postfix}")
         rsync(
             conn,
             source=local_alveo_dir + "/",
@@ -350,7 +350,7 @@ class RHSResearchNitefuryIIBitBuilder(XilinxAlveoBitBuilder):
         # extra_opts -L resolves symlinks
 
         conn.run(f"mkdir -p {dest_alveo_dir}")
-        conn.run("rm -rf {}/{}".format(dest_alveo_dir, fpga_build_postfix))
+        conn.run(f"rm -rf {dest_alveo_dir}/{fpga_build_postfix}")
         rsync(
             conn,
             source=local_alveo_dir + "/",

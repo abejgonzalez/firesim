@@ -107,16 +107,16 @@ def rsync(
         key_string = "-i " + " -i ".join(keys)
     # Get base cxn params
     user, host, port = conn.user, conn.host, conn.port
-    port_string = "-p {}".format(port)
+    port_string = f"-p {port}"
     # Remote shell (SSH) options
     rsh_string = ""
     # Strict host key checking
     disable_keys = "-o StrictHostKeyChecking=no"
     if not strict_host_keys and disable_keys not in ssh_opts:
-        ssh_opts += " {}".format(disable_keys)
+        ssh_opts += f" {disable_keys}"
     rsh_parts = [key_string, port_string, ssh_opts]
     if any(rsh_parts):
-        rsh_string = "--rsh='ssh {}'".format(" ".join(rsh_parts))
+        rsh_string = f"--rsh='ssh {' '.join(rsh_parts)}'"
     # Set up options part of string
     options_map = {
         "delete": "--delete" if delete else "",

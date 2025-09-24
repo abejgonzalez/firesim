@@ -19,7 +19,7 @@ def firesim_input(prompt: object = None) -> str:
     if prompt:
         logging.fatal(prompt)
 
-    res = input()
+    res = eval(input())
     logging.debug("User Provided input():'%s'", res)
 
     return res

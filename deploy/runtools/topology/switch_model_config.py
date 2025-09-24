@@ -115,13 +115,11 @@ class AbstractSwitchToSwitchConfig:
         commaseparated = commaseparated[:-2]
         commaseparated = "{" + commaseparated + "};"
 
-        retstr = """
+        retstr = f"""
     #ifdef MACPORTSCONFIG
-    uint16_t mac2port[{}]  {}
+    uint16_t mac2port[{len(mac2port_pythonarray)}]  {commaseparated}
     #endif
-    """.format(
-            len(mac2port_pythonarray), commaseparated
-        )
+    """
         return retstr
 
     def get_header(self) -> str:
@@ -136,14 +134,12 @@ class AbstractSwitchToSwitchConfig:
         numuplinks = len(self.fsimswitchnode.uplinks)
         totalports = numdownlinks + numuplinks
 
-        retstr = """
+        retstr = f"""
     #ifdef NUMCLIENTSCONFIG
-    #define NUMPORTS {}
-    #define NUMDOWNLINKS {}
-    #define NUMUPLINKS {}
-    #endif""".format(
-            totalports, numdownlinks, numuplinks
-        )
+    #define NUMPORTS {totalports}
+    #define NUMDOWNLINKS {numdownlinks}
+    #define NUMUPLINKS {numuplinks}
+    #endif"""
         return retstr
 
     def get_portsetup(self) -> str:
@@ -165,13 +161,11 @@ class AbstractSwitchToSwitchConfig:
                 + self.emit_init_for_uplink(uplinkno)
             )
 
-        retstr = """
+        retstr = f"""
     #ifdef PORTSETUPCONFIG
-    {}
+    {initstring}
     #endif
-    """.format(
-            initstring
-        )
+    """
         return retstr
 
     def switch_binary_name(self) -> str:
