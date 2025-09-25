@@ -21,64 +21,47 @@ dependencies:
 
     - gcc=13.2
     - gxx=13.2
-    - sysroot_linux-64=2.34 # needed to match pre-built CI XRT glibc version
+    - sysroot_linux-64=2.34
     - conda-gcc-specs
     - binutils
 
+    # misc. helpful but technically unneeded packages
     - riscv-tools==1.0.6 # from ucb-bar channel - https://github.com/ucb-bar/riscv-tools-feedstock
+    - verilator==5.022
 
-    # firemarshal deps
+    # build system
+    - make
+    - sbt
+    - openjdk==20
+
+    # TODO: can probably minimize
     - qemu # from ucb-bar channel - https://github.com/ucb-bar/qemu-feedstock
     - rsync
-    - psutil
-    - doit>=0.34.0
-    - gitpython
-    - humanfriendly
-    - ctags
     - bison
     - flex
     - expat
-    - python>=3.9,<3.11
     - bc
-    - sphinx
-    - sphinx_rtd_theme
-    - unzip
-    - patch
     - which
     - sed
-    - diffutils
     - bash
-    - gzip
-    - bzip2
-    - perl
+    - bash-completion
     - tar
-    - file
     - wget
     - findutils
-    - lzop
-
-    - make
-    - bash-completion
-    - sbt
     - ca-certificates
-    - mosh
     - gmp
     - mpfr
     - mpc
     - zlib
-    - vim
     - git
-    - openjdk==20
     - gengetopt
     - libffi
     - expat
     - libusb1
     - ncurses
-    - cmake
     - graphviz
     - expect
     - dtc
-    - verilator==5.022
     - screen
     - elfutils
     - libdwarf-dev==0.0.0.20190110_28_ga81397fc4 # from ucb-bar channel - using mainline libdwarf-feedstock
@@ -93,32 +76,25 @@ dependencies:
     - clang-tools
     - parallel
 
-    # black for manager python coding style enforcement
+    # manager python coding style enforcement + typechecking
     - black
+    - autoflake
+    - flynt
+    - mypy
 
     # python packages
-    # While it is possible to install using pip after creating the
-    # conda environment, pip's dependency resolution can conflict with
-    # conda and create broken environments.  It's best to use the conda
-    # packages so that the environment is consistent
+    - python>=3.9,<3.11
     - colorama
     - absl-py
     - python-graphviz
-    - pyparsing
     - numpy
-    - kiwisolver
-    - matplotlib-base
-    - pandas
     - awscli
     - pytest
     - pytest-dependency
     - pytest-mock
     - moto
-    - mypy
     - s3fs==0.4.2
     - aiohttp
-    - autoflake
-    - flynt
     - pip
     - pip:
         - sure
