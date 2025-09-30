@@ -10,10 +10,10 @@
 # files in the proper directories).
 ##########################
 
-$(FIRRTL_FILE) $(ANNO_FILE) &: $(TARGET_CP)
+$(FIRRTL_FILE) $(ANNO_FILE) &: $(firesim_main_srcs) $(firesim_test_srcs)
 	@mkdir -p $(@D)
-	$(call run_jar_scala_main,$(firesim_base_dir),$(TARGET_CP),midas.chiselstage.Generator,\
+	bazel run //:chisel-generator -- \
 		--target-dir $(GENERATED_DIR) \
 		--name $(long_name) \
 		--top-module $(DESIGN_PACKAGE).$(DESIGN) \
-		--configs $(TARGET_CONFIG_QUALIFIED))
+		--configs $(TARGET_CONFIG_QUALIFIED)

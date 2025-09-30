@@ -1,0 +1,48 @@
+module(
+    name = "firesim",
+    version = "0.0.1",
+)
+
+bazel_dep(name = "buildifier_prebuilt", version = "8.2.0.2")
+
+bazel_dep(name = "rules_scala", version = "7.1.2")
+register_toolchains("//toolchains:custom_scala_toolchain")
+
+bazel_dep(name = "rules_jvm_external", version = "6.8")
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    name = "mvn", # renamed mvn from maven to avoid naming conflicts
+    artifacts = [
+        # deps needed for 2.13.10 scala toolchain
+        "org.scala-lang:scala-compiler:2.13.10",
+        "org.scala-lang:scala-library:2.13.10",
+        "org.scala-lang:scala-reflect:2.13.10",
+        "org.scala-lang.modules:scala-xml_2.12:1.1.0",
+        "org.scala-lang.modules:scala-parser-combinators_2.12:1.0.6",
+
+        # repository deps
+        "edu.berkeley.cs:chisel3_2.13:3.6.1",
+        "edu.berkeley.cs:chisel3-plugin_2.13.10:3.6.1",
+        "edu.berkeley.cs:firrtl_2.13:1.6.0",
+        "com.lihaoyi:sourcecode_2.13:0.4.4",
+        "com.lihaoyi:os-lib_2.13:0.11.5",
+        "com.lihaoyi:mainargs_2.13:0.7.6",
+        "com.lihaoyi:geny_2.13:1.1.1",
+        "org.json4s:json4s-jackson_2.13:4.1.0-M8",
+        "org.json4s:json4s-jackson-core_2.13:4.1.0-M8",
+        "org.json4s:json4s-native_2.13:4.1.0-M8",
+        "org.json4s:json4s-native-core_2.13:4.1.0-M8",
+        "org.json4s:json4s-core_2.13:4.1.0-M8",
+        "org.json4s:json4s-ast_2.13:4.1.0-M8",
+        "com.github.scopt:scopt_2.13:4.1.1-M3",
+        "org.scala-graph:graph-core_2.13:2.0.3",
+        "org.scala-lang.modules:scala-collection-compat_2.13:2.13.0"
+    ],
+    repositories = [
+        "https://s01.oss.sonatype.org/content/repositories/snapshots",
+        "https://repo1.maven.org/maven2",
+        "https://mvnrepository.com/artifact",
+        "https://maven-central.storage.googleapis.com",
+    ],
+)
+use_repo(maven, "mvn")

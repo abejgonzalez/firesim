@@ -1,0 +1,15 @@
+package(default_visibility = ["//visibility:public"])
+
+# contains example targets, like the midas examples, and fased tests
+scala_library(
+    name = "examples",
+    srcs = glob(["*.scala"]),
+    deps = [
+        "//:cde",
+        "//midas/targetutils/src/main/scala/midas:targetutils",
+        "//firesim-lib/src/main/scala:firesimlib",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)

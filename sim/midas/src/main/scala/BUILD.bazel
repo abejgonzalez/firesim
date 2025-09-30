@@ -1,0 +1,51 @@
+package(default_visibility = ["//visibility:public"])
+
+# TODO: split into smaller targets
+scala_library(
+    name = "midas",
+    srcs = glob(["**/*.scala"]),
+    deps = [
+        "//:cde",
+        "//:diplomacy",
+        "//midas/targetutils/src/main/scala/midas:targetutils",
+        "//firesim-lib/src/main/scala:firesimlib",
+        "//:rocket-chip",
+        "@mvn//:com_lihaoyi_sourcecode_2_13",
+        "@mvn//:org_json4s_json4s_native_2_13",
+        "@mvn//:org_json4s_json4s_native_core_2_13",
+        "@mvn//:org_json4s_json4s_core_2_13",
+        "@mvn//:org_json4s_json4s_ast_2_13",
+        "@mvn//:com_github_scopt_scopt_2_13",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+scala_binary(
+    name = "golden-gate",
+    srcs = [
+        "midas/stage/GoldenGateStage.scala",
+    ],
+    main_class = "midas.stage.GoldenGateMain",
+    deps = [
+        ":midas",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+scala_binary(
+    name = "runtime-config-generator",
+    srcs = [
+        "midas/stage/RuntimeConfigGeneratorStage.scala",
+    ],
+    main_class = "midas.stage.RuntimeConfigGeneratorMain",
+    deps = [
+        ":midas",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)

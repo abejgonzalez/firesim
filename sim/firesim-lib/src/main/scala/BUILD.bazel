@@ -1,0 +1,13 @@
+package(default_visibility = ["//visibility:public"])
+
+# TODO: split into smaller targets
+scala_library(
+    name = "firesimlib",
+    srcs = glob(["**/*.scala"]),
+    deps = [
+        "//midas/targetutils/src/main/scala/midas:targetutils",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)

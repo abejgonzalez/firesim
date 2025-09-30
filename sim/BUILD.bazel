@@ -1,0 +1,144 @@
+package(default_visibility = ["//visibility:public"])
+
+load("@buildifier_prebuilt//:rules.bzl", "buildifier")
+
+buildifier(
+    name = "buildifier-fix",
+    exclude_patterns = [
+        "./.git/*",
+    ],
+    lint_mode = "fix",
+    mode = "fix",
+)
+
+buildifier(
+    name = "buildifier-check",
+    exclude_patterns = [
+        "./.git/*",
+    ],
+    lint_mode = "warn",
+    mode = "diff",
+)
+
+
+scala_library(
+    name = "cde",
+    srcs = glob(["cde/cde/src/**/*.scala"]),
+    deps = [
+        "@mvn//:com_lihaoyi_sourcecode_2_13",
+    ],
+)
+
+scala_library(
+    name = "hardfloat",
+    srcs = glob(["berkeley-hardfloat/hardfloat/src/main/**/*.scala"]),
+    deps = [
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+scala_library(
+    name = "diplomacy_base",
+    srcs = glob([
+        "diplomacy/diplomacy/src/diplomacy/lazymodule/**/*.scala",
+        "diplomacy/diplomacy/src/diplomacy/nodes/**/*.scala",
+        "diplomacy/diplomacy/src/diplomacy/package.scala",
+    ]),
+    deps = [
+        ":cde",
+        "@mvn//:com_lihaoyi_sourcecode_2_13",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+scala_library(
+    name = "diplomacy_aop",
+    srcs = glob(["diplomacy/diplomacy/src/diplomacy/aop/**/*.scala"]),
+    deps = [
+        ":cde",
+        ":diplomacy_base",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+scala_library(
+    name = "diplomacy_bundlebridge",
+    srcs = glob(["diplomacy/diplomacy/src/diplomacy/bundlebridge/**/*.scala"]),
+    deps = [
+        ":cde",
+        ":diplomacy_base",
+        "@mvn//:com_lihaoyi_sourcecode_2_13",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+scala_library(
+    name = "diplomacy",
+    exports = [
+        ":diplomacy_base",
+        ":diplomacy_aop",
+        ":diplomacy_bundlebridge",
+    ],
+)
+
+scala_library(
+    name = "rocket-chip_macros",
+    srcs = glob(["rocket-chip/macros/src/main/**/*.scala"]),
+    deps = [
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+# TODO: refactor/split into smaller targets
+# rocket-chip is not really splittable (can split into utils/unittest and everything else)
+scala_library(
+    name = "rocket-chip",
+    srcs = glob(["rocket-chip/src/main/**/*.scala"]),
+    deps = [
+        ":hardfloat",
+        ":rocket-chip_macros",
+        ":diplomacy",
+        ":cde",
+        "@mvn//:com_lihaoyi_sourcecode_2_13",
+        "@mvn//:com_lihaoyi_mainargs_2_13",
+        "@mvn//:com_lihaoyi_os_lib_2_13",
+        "@mvn//:com_lihaoyi_geny_2_13",
+        "@mvn//:org_json4s_json4s_jackson_2_13",
+        "@mvn//:org_json4s_json4s_jackson_core_2_13",
+        "@mvn//:org_json4s_json4s_native_2_13",
+        "@mvn//:org_json4s_json4s_core_2_13",
+        "@mvn//:org_json4s_json4s_ast_2_13",
+        "@mvn//:org_scala_graph_graph_core_2_13",
+        "@mvn//:org_scala_lang_modules_scala_collection_compat_2_13",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+# at the top-level so that it can at runtime depend on firesim sources
+scala_binary(
+    name = "chisel-generator",
+    main_class = "midas.chiselstage.Generator",
+    deps = [
+        "//midas/src/main/scala:midas",
+        "@mvn//:edu_berkeley_cs_chisel3_2_13",
+        "@mvn//:edu_berkeley_cs_firrtl_2_13",
+    ],
+    runtime_deps = [
+        "//src/main/scala/examples:examples",
+        "//src/main/scala/fasedtests:fased-tests",
+        "//src/main/scala/midasexamples:midas-examples",
+    ],
+    plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)

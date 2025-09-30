@@ -30,3 +30,7 @@ test_run_dir/
 .bloop/
 project/metals.sbt
 project/project
+
+# bazel
+bazel-*
+MODULE.bazel.lock

@@ -56,3 +56,39 @@ ANNO_FILE := $(GENERATED_DIR)/$(long_name).anno.json
 subst_prefix :=,$(TARGET_CONFIG_PACKAGE).
 
 TARGET_CONFIG_QUALIFIED := $(TARGET_CONFIG_PACKAGE).$(subst _,$(subst_prefix),$(TARGET_CONFIG))
+
+################################################################################
+# Sources used for building bazel
+################################################################################
+
+# Returns a list of files in directories $1 with single file extension $2 that have $3 in the name.
+# Only works if $(1) is a valid string to prevent a large/long-running find command.
+fs_lookup_srcs = $(if $(strip $(1)), $(shell find -L $(1) -name target -prune -o \( -iname "*.$(strip $(2))" ! -iname ".*" \) -print 2> /dev/null | grep -E $(3)))
+
+# Returns a list of files in directories $1 with *any* of the file extensions in $3 that have $2 in the name
+fs_lookup_srcs_by_multiple_type = $(foreach type,$(3),$(call fs_lookup_srcs,$(1),$(type),$(2)))
+
+SCALA_EXT = scala
+VLOG_EXT = sv v
+
+firesim_source_dirs = \
+	$(addprefix $(firesim_base_dir)/,\
+			src \
+			midas \
+			midas/targetutils \
+			firesim-lib \
+	)
+
+firesim_main_srcs = \
+	$(call fs_lookup_srcs_by_multiple_type, $(firesim_source_dirs), 'main/scala', $(SCALA_EXT)) \
+	$(call fs_lookup_srcs_by_multiple_type, $(firesim_source_dirs), 'main/resources', $(VLOG_EXT))
+firesim_test_srcs = \
+	$(call fs_lookup_srcs_by_multiple_type, $(firesim_source_dirs), 'test/scala', $(SCALA_EXT)) \
+	$(call fs_lookup_srcs_by_multiple_type, $(firesim_source_dirs), 'test/resources', $(VLOG_EXT))
+
+################################################################################
+# Scala invocation options
+################################################################################
+
+JAVA_HEAP_SIZE ?= 16G
+export JAVA_TOOL_OPTIONS ?= -Xmx$(JAVA_HEAP_SIZE) -Xss8M -Djava.io.tmpdir=$(firesim_base_dir)/.java_tmp
