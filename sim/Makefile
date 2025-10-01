@@ -35,7 +35,6 @@ TARGET_PROJECT ?= midasexamples
 # Users can override this to point at a collections of Makefrags.
 # The following makefrags must be present in the folder:
 #   config.mk: override configuration variables with project specifics
-#   build.mk: define the build rule generating the input FIRRTL and annotations
 #   driver.mk: define the configuration for the driver
 #   metasim.mk: define rules to run metasimulator binaries.
 TARGET_PROJECT_MAKEFRAG ?= $(firesim_base_dir)/src/main/makefrag/$(TARGET_PROJECT)
@@ -52,7 +51,6 @@ include make/utils.mk
 include $(TARGET_PROJECT_MAKEFRAG)/config.mk
 include make/config.mk
 
-include $(TARGET_PROJECT_MAKEFRAG)/build.mk
 include make/goldengate.mk
 include make/post-synth.mk
 
@@ -83,10 +81,12 @@ mostlyclean:
 .PHONY: clean
 clean:
 	rm -rf $(GENERATED_DIR) $(OUTPUT_DIR)
+	bazel clean --expunge
 
 .PHONY: veryclean
 veryclean:
 	rm -rf generated-src output
+	bazel clean --expunge
 
 # Remove all implicit suffix rules; This improves make performance substantially as it no longer
 # attempts to resolve implicit rules on 1000+ scala files.

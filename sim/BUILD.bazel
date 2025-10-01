@@ -1,6 +1,7 @@
 package(default_visibility = ["//visibility:public"])
 
 load("@buildifier_prebuilt//:rules.bzl", "buildifier")
+load("//build_rules:helpers.bzl", "firesim_genrule", "plugin_chisel_generator", "plugin_golden_gate")
 
 buildifier(
     name = "buildifier-fix",
@@ -141,4 +142,15 @@ scala_binary(
         "//src/main/scala/midasexamples:midas-examples",
     ],
     plugins = ["@mvn//:edu_berkeley_cs_chisel3_plugin_2_13_10"],
+)
+
+# TODO: don't think this is right, goal is to have upper level projects
+# define their own generator that plugs in nicely into the build flow
+plugin_chisel_generator(
+    name = "invoke-chisel-generator",
+    generator = ":chisel-generator"
+)
+plugin_golden_gate(
+    name = "invoke-golden-gate",
+    generator = ":invoke-chisel-generator"
 )
