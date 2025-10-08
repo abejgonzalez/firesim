@@ -1,0 +1,45 @@
+load("@rules_hdl//hdl:defs.bzl", "verilator_cc_library")
+
+verilator_cc_library(
+    name = "adder_verilator",
+    module = ":adder", # should be the top level verilog file
+    module_top = "emul",
+    copts = [
+	    "-Wall",
+	    "-Imidas/src/main/cc",
+	    "-Igenerated-src/...",
+	    "-DVERILATOR",
+    ],
+    vopts = [
+	"--main",
+	"--timing",
+	"--cc",
+	"--exe",
+	"--timescale 1ps/1ps",
+	"-O2",
+	"-sv",
+	"--vpi",
+	"--output-split 10000",
+	"--output-split-cfuncs 100",
+	"-Wall",
+	"-Wno-UNUSEDSIGNAL",
+	"-Wno-DECLFILENAME",
+	"-Wno-VARHIDDEN",
+	"-Wno-UNDRIVEN",
+	"TODO: LDFLAGS"
+	"+define+CLOCK_PERIOD=1.0",
+	"+define+RANDOMIZE_MEM_INIT",
+	"+define+RANDOMIZE_REG_INIT",
+	"+define+RANDOMIZE_GARBAGE_ASSIGN",
+	"+define+RANDOMIZE_INVALID_ASSIGN",
+	"+define+STOP_COND=!emul.reset",
+	"+define+PRINTF_COND=!$emul.reset",
+	"+define+RANDOM=32'b0",
+    ],
+)
+
+cc_library(
+	# probably has to include the header?
+)
+
+# what about the driver class?

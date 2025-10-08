@@ -1,0 +1,11 @@
+load("@rules_verilator//verilog:defs.bzl", "verilog_library")
+
+verilog_library(
+    name = "bufgce",
+    srcs = ["BUFGCE.v"],
+)
+
+verilog_library(
+    name = "top",
+    srcs = ["top.v"],
+)

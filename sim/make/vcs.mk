@@ -19,6 +19,14 @@ $(vcs) $(vcs_post_synth) $(vcs_debug) $(vcs_post_synth_debug): export LDFLAGS :=
 
 vcs_driver_deps := $(header) $(DRIVER_CC) $(DRIVER_H) $(midas_cc) $(midas_h)
 
+# an example:
+# make -C .../midas/src/main/cc vcs \
+#	PLATFORM=f1 \
+#	DRIVER_NAME=SimpleCounterHarness \
+#	GEN_FILE_BASENAME=FireSim-generated \
+#	GEN_DIR=...sim/generated-src/f1/f1-examples-SimpleCounterHarness-NoConfig-F1Config \
+#	DRIVER="...sim/src/main/cc/examples/simple_counter_top.cc" # could be multiple files
+#	DESIGN_V=...sim/generated-src/f1/f1-examples-SimpleCounterHarness-NoConfig-F1Config/FireSim-generated.sv
 define make_vcs
 	$(MAKE) -C $(simif_dir) $(1) \
 		PLATFORM=$(PLATFORM) \
