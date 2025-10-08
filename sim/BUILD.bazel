@@ -1,7 +1,7 @@
 package(default_visibility = ["//visibility:public"])
 
 load("@buildifier_prebuilt//:rules.bzl", "buildifier")
-load("//build_rules:helpers.bzl", "firesim_genrule", "plugin_chisel_generator", "plugin_golden_gate")
+load("//tools/build_rules:helpers.bzl", "firesim_genrule", "plugin_chisel_generator", "plugin_golden_gate")
 
 buildifier(
     name = "buildifier-fix",
